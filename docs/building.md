@@ -2,8 +2,9 @@
 
 ## Requirements
 
-- The .NET SDK pinned in `global.json` (10.0.404, rolling forward to later feature bands of 10.0). All projects target
-  `net10.0`.
+- The .NET SDK pinned in `global.json` (11.0.100, rolling forward to later feature bands of 11.0). The library and its
+  tests target `net10.0` and `net11.0`; the samples and the fuzzer target `net10.0`. Running the `net10.0` tests needs
+  the .NET 10 runtime as well.
 - PowerShell 7, only to create the strong-name key (once, by the owner).
 - A POSIX shell (Git for Windows bash on Windows) for the leak-check scripts.
 - OpenSSL 3, only to follow [pki-openssl.md](pki-openssl.md).

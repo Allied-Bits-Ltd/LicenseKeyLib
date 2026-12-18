@@ -16,7 +16,7 @@ library versions released years from now.
 | `AlliedBits.LicenseKeyLib.Generation` | Only the issuer's tools | Signs keys with a certificate from a PFX file, the operating-system store (including hardware tokens) or your own signer. |
 
 A product ships only `AlliedBits.LicenseKeyLib`; it never contains the generator or a private key. Both packages target
-.NET 10. `AlliedBits.LicenseKeyLib` depends on nothing outside the shared framework; `AlliedBits.LicenseKeyLib.Generation`
+.NET 10 and .NET 11. `AlliedBits.LicenseKeyLib` depends on nothing outside the shared framework; `AlliedBits.LicenseKeyLib.Generation`
 depends on the `AlliedBits.LicenseKeyLib` package and nothing else outside the shared framework.
 
 ## Quick start: validate a key

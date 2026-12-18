@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Builds for .NET 10 (`net10.0`) and .NET 11 (`net11.0`).
 - Licence key format version 1 ([docs/format.md](docs/format.md)): a compact binary envelope with a signed body of
   core fields (product, licence type, licence ID, issue date, seats, features, licensee name), optional critical
   restrictions (expiration, cooldown, update eligibility end, eligible release date limit, minimum and maximum major
