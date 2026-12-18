@@ -1,0 +1,860 @@
+{
+  "formatVersion": 1,
+  "base32": [
+    {
+      "hex": "",
+      "text": "0"
+    },
+    {
+      "hex": "00",
+      "text": "000"
+    },
+    {
+      "hex": "ff",
+      "text": "ZWN"
+    },
+    {
+      "hex": "52e6ef6401",
+      "text": "ABKEYS01V"
+    },
+    {
+      "hex": "2d",
+      "text": "5M*"
+    },
+    {
+      "hex": "05091c6ea0fcde",
+      "text": "0M4HRVN0ZKF0T"
+    },
+    {
+      "hex": "b02e260e5e1d9d7078275c1cf11a2ee865136db1a23be9aa3824c14dec35584ceccbff5c0fef894e",
+      "text": "P0Q2C3JY3PEQ0Y17BGEF26HEX1JH6VDHM8XYKAHR4K0MVV1NB16ESJZZBG7YZ2AEC"
+    }
+  ],
+  "bodies": [
+    {
+      "name": "minimal",
+      "data": {
+        "isEvaluation": false,
+        "productId": 1,
+        "licenseTypeId": 1,
+        "licenseId": 42,
+        "issueDate": "2027-01-10",
+        "seats": 5,
+        "features": 0,
+        "licenseeName": "ACME Ltd."
+      },
+      "bodyHex": "0001012a8f4d0a000941434d45204c74642e"
+    },
+    {
+      "name": "all-fields",
+      "data": {
+        "isEvaluation": false,
+        "productId": 1,
+        "licenseTypeId": 2,
+        "licenseId": 1234567890123,
+        "issueDate": "2026-12-15",
+        "seats": 25,
+        "features": 18446744073709551615,
+        "licenseeName": "M\u00FCller \u0026 S\u00F6hne GmbH",
+        "expirationDate": "2027-12-15",
+        "cooldownDays": 30,
+        "updateEligibilityEndDate": "2027-12-15",
+        "eligibleReleaseDateLimit": "2027-09-01",
+        "minimumMajorVersion": 2,
+        "majorVersionLimit": 3,
+        "orderInformation": "ORD-2026-00017 / Reseller Z\u00FCrich",
+        "customDataHex": "0102030405060708"
+      },
+      "bodyHex": "000102cb89ec8ff723f54c32ffffffffffffffffff01154dc3bc6c6c657220262053c3b6686e6520476d624806e24f0a1e0ee24f12f94e16021a031d214f52442d323032362d3030303137202f20526573656c6c6572205ac3bc7269636821080102030405060708"
+    }
+  ],
+  "keys": [
+    {
+      "name": "allied-bits-profile",
+      "file": "allied-bits-profile.txt",
+      "roots": [
+        "allied-bits-profile.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 1234567890123,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 2,
+          "licenseId": 1234567890123,
+          "issueDate": "2026-12-15",
+          "seats": 25,
+          "features": 18446744073709551615,
+          "licenseeName": "M\u00FCller \u0026 S\u00F6hne GmbH",
+          "expirationDate": "2027-12-15",
+          "cooldownDays": 30,
+          "updateEligibilityEndDate": "2027-12-15",
+          "eligibleReleaseDateLimit": "2027-09-01",
+          "minimumMajorVersion": 2,
+          "majorVersionLimit": 3,
+          "orderInformation": "ORD-2026-00017 / Reseller Z\u00FCrich",
+          "customDataHex": "0102030405060708"
+        }
+      },
+      "evaluations": [
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 2,
+            "releaseDate": "2027-03-01"
+          },
+          "expected": {
+            "term": "Active",
+            "daysLeft": 197,
+            "isVersionCovered": true,
+            "versionFailures": "None",
+            "isUpdateEligible": true,
+            "canRun": true,
+            "clockBehind": false
+          }
+        },
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 3,
+            "releaseDate": "2027-03-01"
+          },
+          "expected": {
+            "term": "Active",
+            "daysLeft": 197,
+            "isVersionCovered": false,
+            "versionFailures": "MajorVersionLimitReached",
+            "isUpdateEligible": true,
+            "canRun": false,
+            "clockBehind": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "minimal",
+      "file": "minimal.txt",
+      "roots": [
+        "minimal.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 2,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 2,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "referenced",
+      "file": "referenced.txt",
+      "roots": [
+        "referenced.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [
+        {
+          "signer": "referenced.signer.cer",
+          "cas": []
+        }
+      ],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 3,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 3,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "one-intermediate",
+      "file": "one-intermediate.txt",
+      "roots": [
+        "one-intermediate.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 4,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 4,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "two-intermediates",
+      "file": "two-intermediates.txt",
+      "roots": [
+        "two-intermediates.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 5,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 5,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "suite-1-ecdsa-p256",
+      "file": "suite-1-ecdsa-p256.txt",
+      "roots": [
+        "suite-1-ecdsa-p256.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 11,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 11,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "suite-2-ecdsa-p384",
+      "file": "suite-2-ecdsa-p384.txt",
+      "roots": [
+        "suite-2-ecdsa-p384.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 12,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 12,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "suite-3-ecdsa-p521",
+      "file": "suite-3-ecdsa-p521.txt",
+      "roots": [
+        "suite-3-ecdsa-p521.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 13,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 13,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "suite-4-rsa-pss-sha256",
+      "file": "suite-4-rsa-pss-sha256.txt",
+      "roots": [
+        "suite-4-rsa-pss-sha256.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 14,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 14,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "suite-5-rsa-pss-sha384",
+      "file": "suite-5-rsa-pss-sha384.txt",
+      "roots": [
+        "suite-5-rsa-pss-sha384.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 15,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 15,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "suite-6-rsa-pkcs1-sha256",
+      "file": "suite-6-rsa-pkcs1-sha256.txt",
+      "roots": [
+        "suite-6-rsa-pkcs1-sha256.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 16,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 16,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "evaluation-license",
+      "file": "evaluation-license.txt",
+      "roots": [
+        "evaluation-license.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 20,
+        "data": {
+          "isEvaluation": true,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 20,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd.",
+          "expirationDate": "2027-01-14",
+          "cooldownDays": 7
+        }
+      },
+      "evaluations": [
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 2,
+            "releaseDate": "2027-03-01"
+          },
+          "expected": {
+            "term": "Expired",
+            "isVersionCovered": true,
+            "versionFailures": "None",
+            "isUpdateEligible": true,
+            "canRun": false,
+            "clockBehind": false
+          }
+        },
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 3,
+            "releaseDate": "2027-03-01"
+          },
+          "expected": {
+            "term": "Expired",
+            "isVersionCovered": true,
+            "versionFailures": "None",
+            "isUpdateEligible": true,
+            "canRun": false,
+            "clockBehind": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "unknown-noncritical-extension",
+      "file": "unknown-noncritical-extension.txt",
+      "roots": [
+        "unknown-noncritical-extension.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 21,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 21,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd.",
+          "extensions": [
+            {
+              "fieldNumber": 20,
+              "value": 123456
+            },
+            {
+              "fieldNumber": 21,
+              "bytesHex": "cafe"
+            }
+          ]
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "distrusted-after-issue-date",
+      "file": "distrusted-after-issue-date.txt",
+      "roots": [
+        "distrusted-after-issue-date.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [
+        {
+          "spkiSha256": "b1e54e336684fd34b86f339075b1eaa93fa8731aeabf1fa7db6c37d68009d02a",
+          "cutoff": "2026-12-20",
+          "allowedLicenseIds": []
+        }
+      ],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 22,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 22,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "distrusted-allow-listed",
+      "file": "distrusted-allow-listed.txt",
+      "roots": [
+        "distrusted-allow-listed.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [
+        {
+          "spkiSha256": "2ee170c2c65a654d2e069070707d82928b760fad068082ede19ef7c1bc1e566d",
+          "cutoff": "2026-12-01",
+          "allowedLicenseIds": [
+            23
+          ]
+        }
+      ],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 23,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 23,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "unknown-critical-field",
+      "file": "unknown-critical-field.txt",
+      "roots": [
+        "unknown-critical-field.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "UnsupportedCriticalField",
+        "detail": "field-9"
+      },
+      "evaluations": []
+    },
+    {
+      "name": "unknown-version-byte",
+      "file": "unknown-version-byte.txt",
+      "roots": [
+        "unknown-version-byte.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "UnsupportedFormatVersion",
+        "detail": "version-2"
+      },
+      "evaluations": []
+    },
+    {
+      "name": "bad-signature",
+      "file": "bad-signature.txt",
+      "roots": [
+        "bad-signature.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "SignatureInvalid",
+        "detail": "signature"
+      },
+      "evaluations": []
+    },
+    {
+      "name": "wrong-root",
+      "file": "wrong-root.txt",
+      "roots": [
+        "wrong-root.other-root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "ChainUntrusted",
+        "detail": "no-chain",
+        "licenseId": 33
+      },
+      "evaluations": []
+    },
+    {
+      "name": "missing-eku",
+      "file": "missing-eku.txt",
+      "roots": [
+        "missing-eku.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "SignerNotAuthorized",
+        "detail": "missing-eku",
+        "licenseId": 34
+      },
+      "evaluations": []
+    },
+    {
+      "name": "revoked",
+      "file": "revoked.txt",
+      "roots": [
+        "revoked.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [
+        35
+      ],
+      "expected": {
+        "status": "Revoked",
+        "detail": "revoked",
+        "licenseId": 35
+      },
+      "evaluations": []
+    },
+    {
+      "name": "distrusted-with-cutoff",
+      "file": "distrusted-with-cutoff.txt",
+      "roots": [
+        "distrusted-with-cutoff.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [
+        {
+          "spkiSha256": "1de0b69dd8519bfa029e53cfdc07cb2a7f02e2285d437dca85b7abdd755e81cd",
+          "cutoff": "2026-12-01",
+          "allowedLicenseIds": []
+        }
+      ],
+      "revoked": [],
+      "expected": {
+        "status": "SignerDistrusted",
+        "detail": "distrusted",
+        "licenseId": 36
+      },
+      "evaluations": []
+    }
+  ]
+}
