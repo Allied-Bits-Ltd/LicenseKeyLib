@@ -161,6 +161,22 @@ public class SignatureSuiteTests
     }
 
     [Fact]
+    public void Suite_checks_do_not_throw_for_a_certificate_with_an_invalid_public_key()
+    {
+        using var pki = Pki("P-256");
+        var der = pki.Signer.RawData.ToArray();
+        var point = pki.Signer.PublicKey.EncodedKeyValue.RawData;
+        var at = der.AsSpan().IndexOf(point);
+        Assert.True(at >= 0);
+        der[at + point.Length - 1] ^= 0x01; // the point is no longer on the curve
+        using var broken = X509CertificateLoader.LoadCertificate(der);
+
+        Assert.False(SignatureSuites.IsCompatible(SignatureSuite.EcdsaP256Sha256, broken, out var reason));
+        Assert.Equal("key-mismatch", reason);
+        Assert.Null(SignatureSuites.DefaultFor(broken));
+    }
+
+    [Fact]
     public void TestPki_builds_the_chain_of_the_spec_profile()
     {
         using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 2));

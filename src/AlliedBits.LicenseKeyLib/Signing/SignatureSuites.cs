@@ -77,8 +77,15 @@ public static class SignatureSuites
 
     internal static int RsaSizeOf(X509Certificate2 certificate)
     {
-        using var rsa = certificate.GetRSAPublicKey();
-        return rsa?.KeySize ?? 0;
+        try
+        {
+            using var rsa = certificate.GetRSAPublicKey();
+            return rsa?.KeySize ?? 0;
+        }
+        catch (CryptographicException)
+        {
+            return 0;
+        }
     }
 
     private static bool IsValidRsaSize(int size) => size is >= 2048 and <= 8192 && size % 8 == 0;
@@ -93,15 +100,15 @@ public static class SignatureSuites
     // Returns the curve size (256, 384, 521) of an ECDSA key on a named NIST curve, otherwise 0.
     private static int CurveOf(X509Certificate2 certificate)
     {
-        using var ecdsa = certificate.GetECDsaPublicKey();
-        if (ecdsa is null)
-        {
-            return 0;
-        }
-
         ECParameters parameters;
         try
         {
+            using var ecdsa = certificate.GetECDsaPublicKey();
+            if (ecdsa is null)
+            {
+                return 0;
+            }
+
             parameters = ecdsa.ExportParameters(false);
         }
         catch (CryptographicException)
