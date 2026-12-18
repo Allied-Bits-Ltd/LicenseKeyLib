@@ -336,37 +336,41 @@ public class CertificateLicenseSignerTests
             CngAlgorithm.ECDsaP256,
             name,
             new CngKeyCreationParameters { ExportPolicy = CngExportPolicies.None, KeyCreationOptions = CngKeyCreationOptions.None });
-        X509Certificate2? stored = null;
-        X509Store? store = null;
         try
         {
             using var ecdsa = new ECDsaCng(key);
             var request = new CertificateRequest("CN=LicenseKeyLib store test", ecdsa, HashAlgorithmName.SHA256);
             using var selfSigned = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-            stored = X509CertificateLoader.LoadCertificate(selfSigned.RawData).CopyWithPrivateKey(ecdsa);
-            store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
+            using var publicOnly = X509CertificateLoader.LoadCertificate(selfSigned.RawData);
+            using var stored = publicOnly.CopyWithPrivateKey(ecdsa);
+            using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
             store.Open(OpenFlags.ReadWrite);
-            store.Add(stored);
-
-            var spaced = string.Join(" ", Enumerable.Range(0, 20).Select(i => stored.Thumbprint.Substring(i * 2, 2)));
-            using (var signer = CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, spaced))
+            var added = false;
+            try
             {
-                Assert.True(Verify(signer.Suite, signer.Certificate, signer.Sign(Data)));
-            }
+                store.Add(stored);
+                added = true;
 
-            var missing = Assert.Throws<InvalidOperationException>(
-                () => CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, new string('0', 40)));
-            Assert.Equal("certificate-not-found", missing.Message);
+                var spaced = string.Join(" ", Enumerable.Range(0, 20).Select(i => stored.Thumbprint.Substring(i * 2, 2)));
+                using (var signer = CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, spaced))
+                {
+                    Assert.True(Verify(signer.Suite, signer.Certificate, signer.Sign(Data)));
+                }
+
+                var missing = Assert.Throws<InvalidOperationException>(
+                    () => CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, new string('0', 40)));
+                Assert.Equal("certificate-not-found", missing.Message);
+            }
+            finally
+            {
+                if (added)
+                {
+                    store.Remove(stored);
+                }
+            }
         }
         finally
         {
-            if (stored is not null)
-            {
-                store?.Remove(stored);
-            }
-
-            store?.Dispose();
-            stored?.Dispose();
             key.Delete();
             key.Dispose();
         }
