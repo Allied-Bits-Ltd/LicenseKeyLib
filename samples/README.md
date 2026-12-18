@@ -37,7 +37,9 @@ dotnet run --project samples/LicenseKeyGen -- \
 - `--grouped` writes the key in groups of five characters; `--referenced` names the signer instead of embedding it
   (the checker then needs `--signer`); `--force` overwrites an existing output file.
 - The licence file uses camelCase `LicenseData` property names, dates as `yyyy-MM-dd` and `customData` as hex.
-  `issueDate` is optional and defaults to today.
+  `issueDate` is optional and defaults to today. `seats` is required (-1 unlimited worldwide, 0 unlimited within a
+  country, or a count): a file without it is refused rather than read as 0.
+- `--self-check-root` takes the root as DER or PEM.
 - The tool prints only the output path, the key size and the licence ID.
 
 ## Check a key
@@ -52,7 +54,8 @@ dotnet run --project samples/LicenseKeyCheck -- \
 > `AddRootPem` with a constant) and never loads it from a file that an operator or an attacker could replace
 > (design section 7.1).
 
-The exit code is 0 for an authentic key and 1 for anything else. Without `--product`, `--major` and `--release` the
+`--root` takes a root as DER or PEM (PEM text goes to `AddRootPem`, anything else to `AddRoot` as DER). The exit code
+is 0 for an authentic key and 1 for anything else. Without `--product`, `--major` and `--release` the
 tool only validates; with them it also evaluates the licence for that product, version and release date.
 
 Both programs print their usage with `--help`, and exit with 2 on bad arguments.

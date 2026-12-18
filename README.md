@@ -55,6 +55,7 @@ using var signer = CertificateLicenseSigner.FromPkcs12File("signer.pfx", Environ
 var generator = new LicenseKeyGenerator(signer, new LicenseKeyGeneratorOptions
 {
     SignerEku = SignerEku,
+    // root.cer is DER; AddRoot refuses PEM text, which goes to AddRootPem.
     SelfCheckPolicy = new LicenseTrustPolicyBuilder().AddRoot(File.ReadAllBytes("root.cer")).RequireSignerEku(SignerEku).Build(),
 });
 string key = generator.Generate(new LicenseData

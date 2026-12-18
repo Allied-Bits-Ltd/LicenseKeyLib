@@ -17,6 +17,9 @@ const string Usage = """
                     --eku <oid> --in <licence.json> --out <key.txt>
                     [--grouped] [--referenced] [--self-check-root <root.cer>] [--force]
 
+    --self-check-root  a root certificate (DER or PEM) that the new key must validate under before it is written.
+    The licence description must give "seats": -1 unlimited worldwide, 0 unlimited within a country, or a count.
+
     The PFX password is read from the environment variable named by --password-env, or typed without echo.
     It is never accepted as an argument. --out refuses to overwrite a file unless --force is given. --out may not be --in or --pfx, nor a .pfx, .p12, .key, .pem or .json file.
     Exit codes: 0 key written, 1 failure, 2 bad arguments.
@@ -97,6 +100,11 @@ try
 {
     data = LicenseJson.Read(File.ReadAllText(values["--in"], Encoding.UTF8));
 }
+catch (LicenseDescriptionException ex)
+{
+    Console.Error.WriteLine($"Cannot use the licence description: {ex.Message}");
+    return 1;
+}
 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException or ArgumentException)
 {
     Console.Error.WriteLine($"Cannot read the licence description ({ex.GetType().Name}).");
@@ -108,10 +116,9 @@ if (values.TryGetValue("--self-check-root", out var rootPath))
 {
     try
     {
-        selfCheck = new LicenseTrustPolicyBuilder()
-            .AddRoot(File.ReadAllBytes(rootPath))
-            .RequireSignerEku(values["--eku"])
-            .Build();
+        var builder = new LicenseTrustPolicyBuilder().RequireSignerEku(values["--eku"]);
+        AddRootFile(builder, rootPath);
+        selfCheck = builder.Build();
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException)
     {
@@ -212,6 +219,21 @@ static string DescribeBadArgument(string arg, int position, bool knownValueOptio
     return $"Unknown or unexpected argument at position {position}.";
 }
 
+// A root file holds DER or PEM; PEM text goes to AddRootPem, anything else to AddRoot as DER.
+static void AddRootFile(LicenseTrustPolicyBuilder builder, string path)
+{
+    var bytes = File.ReadAllBytes(path);
+    var text = Encoding.UTF8.GetString(bytes);
+    if (PemEncoding.TryFind(text, out _))
+    {
+        builder.AddRootPem(text);
+    }
+    else
+    {
+        builder.AddRoot(bytes);
+    }
+}
+
 static int BadArguments(string message)
 {
     Console.Error.WriteLine(message);
@@ -280,6 +302,10 @@ internal static class LicenseJson
     public static LicenseData Read(string json)
     {
         var d = JsonSerializer.Deserialize<Dto>(json, Options) ?? throw new JsonException("empty document");
+
+        // A missing seat count must not silently become 0, which means unlimited seats within a country.
+        var seats = d.Seats ?? throw new LicenseDescriptionException(
+            "\"seats\" is missing; give -1 (unlimited worldwide), 0 (unlimited within a country) or a count.");
         return new LicenseData
         {
             IsEvaluation = d.IsEvaluation,
@@ -287,7 +313,7 @@ internal static class LicenseJson
             LicenseTypeId = d.LicenseTypeId,
             LicenseId = d.LicenseId,
             IssueDate = Date(d.IssueDate) ?? default,
-            Seats = d.Seats,
+            Seats = seats,
             Features = d.Features,
             LicenseeName = d.LicenseeName ?? string.Empty,
             ExpirationDate = Date(d.ExpirationDate),
@@ -297,7 +323,8 @@ internal static class LicenseJson
             MinimumMajorVersion = d.MinimumMajorVersion,
             MajorVersionLimit = d.MajorVersionLimit,
             OrderInformation = d.OrderInformation,
-            CustomData = d.CustomData is null ? null : Convert.FromHexString(d.CustomData),
+            // The cast matters: a null byte[] converts to an empty ReadOnlyMemory, not to "no custom data".
+            CustomData = d.CustomData is null ? null : (ReadOnlyMemory<byte>?)Convert.FromHexString(d.CustomData),
         };
     }
 
@@ -316,7 +343,7 @@ internal static class LicenseJson
 
         public string? IssueDate { get; init; }
 
-        public int Seats { get; init; }
+        public int? Seats { get; init; }
 
         public ulong Features { get; init; }
 
@@ -339,3 +366,6 @@ internal static class LicenseJson
         public string? CustomData { get; init; }
     }
 }
+
+/// <summary>A licence description that is valid JSON but cannot be used; the message names the problem, never a value.</summary>
+internal sealed class LicenseDescriptionException(string message) : Exception(message);

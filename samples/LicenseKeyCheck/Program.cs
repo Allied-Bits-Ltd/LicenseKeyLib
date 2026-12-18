@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using AlliedBits.LicenseKeyLib;
 
 const string Usage = """
@@ -102,7 +103,7 @@ try
     var builder = new LicenseTrustPolicyBuilder().RequireSignerEku(eku);
     foreach (var root in roots)
     {
-        builder.AddRoot(File.ReadAllBytes(root));
+        AddRootFile(builder, root);
     }
 
     if (values.TryGetValue("--signer", out var signerPath))
@@ -162,6 +163,21 @@ if (context is not null)
 }
 
 return 0;
+
+// --root takes DER or PEM: PEM text goes to AddRootPem, anything else to AddRoot as DER.
+static void AddRootFile(LicenseTrustPolicyBuilder builder, string path)
+{
+    var bytes = File.ReadAllBytes(path);
+    var text = Encoding.UTF8.GetString(bytes);
+    if (PemEncoding.TryFind(text, out _))
+    {
+        builder.AddRootPem(text);
+    }
+    else
+    {
+        builder.AddRoot(bytes);
+    }
+}
 
 static int BadArguments(string message)
 {

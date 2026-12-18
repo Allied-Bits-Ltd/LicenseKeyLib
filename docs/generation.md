@@ -15,7 +15,7 @@ const string SignerEku = "2.25.188026023633945711327794298033842712523";
 // The PFX password comes from the environment or a prompt, never from source code or the command line.
 using var signer = CertificateLicenseSigner.FromPkcs12File("signer.pfx", Environment.GetEnvironmentVariable("PFX_PASS"));
 var selfCheck = new LicenseTrustPolicyBuilder()
-    .AddRoot(File.ReadAllBytes("root.cer"))
+    .AddRoot(File.ReadAllBytes("root.cer")) // DER; for PEM text use AddRootPem(File.ReadAllText("root.crt"))
     .RequireSignerEku(SignerEku)
     .Build();
 var generator = new LicenseKeyGenerator(signer, new LicenseKeyGeneratorOptions

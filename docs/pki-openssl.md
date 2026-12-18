@@ -121,8 +121,8 @@ openssl x509 -req -in signer.csr -CA root.crt -CAkey root.key -passin env:ROOT_P
 
 ## 3. The root for products
 
-A product pins the root. Either form works with `LicenseTrustPolicyBuilder` (`AddRoot(bytes)` takes DER,
-`AddRootPem(text)` takes PEM):
+A product pins the root. Either form works with `LicenseTrustPolicyBuilder` (`AddRoot(bytes)` takes exactly one DER
+certificate and refuses PEM text, `AddRootPem(text)` takes PEM):
 
 ```sh
 # DER, for embedding as a resource or a byte array, and for LicenseKeyCheck --root
