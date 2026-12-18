@@ -18,7 +18,7 @@ const string Usage = """
                     [--grouped] [--referenced] [--self-check-root <root.cer>] [--force]
 
     The PFX password is read from the environment variable named by --password-env, or typed without echo.
-    It is never accepted as an argument. --out refuses to overwrite a file unless --force is given. --out may not be --in or --pfx.
+    It is never accepted as an argument. --out refuses to overwrite a file unless --force is given. --out may not be --in or --pfx, nor a .pfx, .p12, .key, .pem or .json file.
     Exit codes: 0 key written, 1 failure, 2 bad arguments.
     """;
 
@@ -45,10 +45,7 @@ for (var i = 0; i < args.Length; i++)
     }
     else
     {
-        // Includes --password and anything else unknown: a password is never taken from the command line.
-        return BadArguments(arg.StartsWith("--password", StringComparison.Ordinal) || arg.StartsWith("-p", StringComparison.Ordinal)
-            ? "The password is never taken from an argument; use --password-env <VAR> or the prompt."
-            : $"Unknown, repeated or incomplete option: {OptionName(arg)}");
+        return BadArguments(DescribeBadArgument(arg, i + 1, valueOptions.Contains(arg)));
     }
 }
 
@@ -79,10 +76,13 @@ if (usePfx && values.ContainsKey("--thumbprint"))
 
 var outPath = values["--out"];
 var fullOut = Path.GetFullPath(outPath);
-if (fullOut == Path.GetFullPath(values["--in"])
-    || (values.TryGetValue("--pfx", out var pfxPath) && fullOut == Path.GetFullPath(pfxPath)))
+var pathComparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+string[] refusedExtensions = [".pfx", ".p12", ".key", ".pem", ".json"];
+if (string.Equals(fullOut, Path.GetFullPath(values["--in"]), pathComparison)
+    || (values.TryGetValue("--pfx", out var pfxPath) && string.Equals(fullOut, Path.GetFullPath(pfxPath), pathComparison))
+    || refusedExtensions.Contains(Path.GetExtension(fullOut), StringComparer.OrdinalIgnoreCase))
 {
-    Console.Error.WriteLine("--out must not be the same file as --in or --pfx.");
+    Console.Error.WriteLine("--out must not be --in or --pfx, nor a key, certificate or JSON file (.pfx, .p12, .key, .pem, .json).");
     return 1;
 }
 
@@ -189,10 +189,32 @@ using (signer)
     }
 }
 
-static string OptionName(string arg)
+static string DescribeBadArgument(string arg, int position, bool knownValueOption)
 {
-    var equals = arg.IndexOf('=', StringComparison.Ordinal);
-    return equals < 0 ? arg : arg[..equals];
+    // The text of an unexpected argument is never echoed: it could be a password. Only known option names and the part
+    // of an option before "=" are shown.
+    if (arg == "--password-env")
+    {
+        return "--password-env needs a variable name, once.";
+    }
+
+    if (arg.StartsWith("--password", StringComparison.Ordinal) || arg.StartsWith("-p", StringComparison.Ordinal))
+    {
+        return "The password is never taken from an argument; use --password-env <VAR> or the prompt.";
+    }
+
+    if (knownValueOption)
+    {
+        return $"{arg} needs a value, once.";
+    }
+
+    if (arg.StartsWith('-'))
+    {
+        var equals = arg.IndexOf('=', StringComparison.Ordinal);
+        return $"Unknown option: {(equals < 0 ? arg : arg[..equals])}";
+    }
+
+    return $"Unexpected argument at position {position}.";
 }
 
 static int BadArguments(string message)

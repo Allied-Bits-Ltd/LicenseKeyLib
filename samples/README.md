@@ -32,6 +32,8 @@ dotnet run --project samples/LicenseKeyGen -- \
   terminal without echo. A password is never accepted as an argument.
 - `--store CurrentUser|LocalMachine --thumbprint <hex>` uses a certificate in the operating-system store instead; its
   key stays in its provider.
+- `--out` may not be the same file as `--in` or `--pfx` (compared without regard to case on Windows and macOS), nor a
+  `.pfx`, `.p12`, `.key`, `.pem` or `.json` file.
 - `--grouped` writes the key in groups of five characters; `--referenced` names the signer instead of embedding it
   (the checker then needs `--signer`); `--force` overwrites an existing output file.
 - The licence file uses camelCase `LicenseData` property names, dates as `yyyy-MM-dd` and `customData` as hex.
