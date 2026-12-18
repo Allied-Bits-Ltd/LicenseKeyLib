@@ -8,8 +8,15 @@ namespace AlliedBits.LicenseKeyLib.Generation;
 
 /// <summary>
 /// Signs with the private key of a certificate. The key is obtained once from its provider and never exported.
-/// Signing is thread-safe as long as the underlying key object is (.NET key objects are).
+/// The signer is not required to be thread-safe, because signing providers may not be.
 /// </summary>
+/// <remarks>
+/// Errors: a problem with an argument the caller passed (no private key on the certificate given to
+/// <see cref="FromCertificate"/>, a refused CA list or suite) is an <see cref="ArgumentException"/>; a problem with the
+/// content of a store or file (<see cref="FromStore"/>, <see cref="FromPkcs12File"/>) is an
+/// <see cref="InvalidOperationException"/>. Null or malformed arguments are refused before the signer takes ownership
+/// of anything; a certificate list that is refused afterwards is disposed when the signer would own it.
+/// </remarks>
 public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
 {
     private readonly ECDsa? _ecdsa;
@@ -49,7 +56,7 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
     /// <param name="ownsCertificates">When <see langword="true"/>, the signer disposes the certificate and the CA certificates.</param>
     /// <param name="suite">The suite; when <see langword="null"/>, the default for the key.</param>
     /// <returns>The signer.</returns>
-    /// <exception cref="ArgumentException">The certificate has no private key, no suite fits the key, or the suite does not fit the key.</exception>
+    /// <exception cref="ArgumentException">The certificate has no private key (<c>no-private-key</c>), no suite fits the key (<c>no-default-suite</c>), the suite does not fit the key, or the CA list holds a null element (<c>null-ca-certificate</c>) or a self-issued certificate (<c>root-in-ca-certificates</c>).</exception>
     public static CertificateLicenseSigner FromCertificate(
         X509Certificate2 certificate,
         IEnumerable<X509Certificate2>? caCertificates = null,
@@ -60,7 +67,8 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
         var cas = caCertificates is null ? [] : caCertificates.ToArray();
         try
         {
-            return Create(certificate, cas, ownsCertificates, suite);
+            CheckCaCertificates(cas);
+            return Create(certificate, cas, ownsCertificates, suite, fromContent: false);
         }
         catch when (ownsCertificates)
         {
@@ -75,8 +83,8 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
     /// <param name="caCertificates">CA certificates to embed, ordered towards the root; the signer takes ownership of them.</param>
     /// <param name="suite">The suite; when <see langword="null"/>, the default for the key.</param>
     /// <returns>The signer, which owns the certificate it found.</returns>
-    /// <exception cref="ArgumentException">The thumbprint is malformed, or the suite does not fit.</exception>
-    /// <exception cref="InvalidOperationException">No certificate, several certificates, or no private key (<c>certificate-not-found</c>, <c>multiple-certificates</c>, <c>no-private-key</c>).</exception>
+    /// <exception cref="ArgumentException">The thumbprint is malformed (<c>thumbprint</c>), the suite does not fit, or the CA list is refused as in <see cref="FromCertificate"/>.</exception>
+    /// <exception cref="InvalidOperationException">No certificate, several certificates, no private key, or no default suite (<c>certificate-not-found</c>, <c>multiple-certificates</c>, <c>no-private-key</c>, <c>no-default-suite</c>).</exception>
     public static CertificateLicenseSigner FromStore(
         StoreLocation location,
         string thumbprint,
@@ -88,6 +96,7 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
         X509Certificate2? found = null;
         try
         {
+            CheckCaCertificates(cas);
             using var store = new X509Store(StoreName.My, location);
             store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
             var matches = new List<X509Certificate2>();
@@ -118,12 +127,7 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
             }
 
             found = matches[0];
-            if (!found.HasPrivateKey)
-            {
-                throw new InvalidOperationException("no-private-key");
-            }
-
-            return Create(found, cas, true, suite);
+            return Create(found, cas, true, suite, fromContent: true);
         }
         catch
         {
@@ -139,7 +143,7 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
     /// <param name="suite">The suite; when <see langword="null"/>, the default for the key.</param>
     /// <returns>The signer, which owns the certificates it keeps. The CA certificates are the non-self-issued certificates that lead from the signer towards the root; the root is not embedded.</returns>
     /// <exception cref="ArgumentException">The suite does not fit the key.</exception>
-    /// <exception cref="InvalidOperationException">No certificate with a private key, or several (<c>no-private-key</c>, <c>multiple-private-keys</c>).</exception>
+    /// <exception cref="InvalidOperationException">No certificate with a private key, several, or no default suite (<c>no-private-key</c>, <c>multiple-private-keys</c>, <c>no-default-suite</c>).</exception>
     /// <exception cref="CryptographicException">The file cannot be read, for example because the password is wrong.</exception>
     public static CertificateLicenseSigner FromPkcs12File(string path, string? password, SignatureSuite? suite = null)
     {
@@ -187,7 +191,7 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
                 current = issuer;
             }
 
-            var result = Create(signer, [.. cas], true, suite);
+            var result = Create(signer, [.. cas], true, suite, fromContent: true);
             kept.Clear();
             return result;
         }
@@ -264,11 +268,12 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
         X509Certificate2 certificate,
         X509Certificate2[] cas,
         bool ownsCertificates,
-        SignatureSuite? suite)
+        SignatureSuite? suite,
+        bool fromContent)
     {
         if (!certificate.HasPrivateKey)
         {
-            throw new ArgumentException("no-private-key", nameof(certificate));
+            throw NoPrivateKey(fromContent);
         }
 
         SignatureSuite chosen;
@@ -277,7 +282,9 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
             var def = SignatureSuites.DefaultFor(certificate);
             if (def is null)
             {
-                throw new ArgumentException("no-default-suite", nameof(certificate));
+                throw fromContent
+                    ? new InvalidOperationException("no-default-suite")
+                    : new ArgumentException("no-default-suite", nameof(certificate));
             }
 
             chosen = def.Value;
@@ -306,21 +313,40 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
 
         if (ecdsa is null && rsa is null)
         {
-            throw new ArgumentException("no-private-key", nameof(certificate));
+            throw NoPrivateKey(fromContent);
         }
 
         return new CertificateLicenseSigner(certificate, cas, ownsCertificates, chosen, ecdsa, rsa);
     }
 
+    private static Exception NoPrivateKey(bool fromContent, string paramName = "certificate") =>
+        fromContent ? new InvalidOperationException("no-private-key") : new ArgumentException("no-private-key", paramName);
+
+    private static void CheckCaCertificates(X509Certificate2[] caCertificates)
+    {
+        foreach (var ca in caCertificates)
+        {
+            if (ca is null)
+            {
+                throw new ArgumentException("null-ca-certificate", nameof(caCertificates));
+            }
+
+            if (IsSelfIssued(ca))
+            {
+                throw new ArgumentException("root-in-ca-certificates", nameof(caCertificates));
+            }
+        }
+    }
+
     private static bool IsSelfIssued(X509Certificate2 c) =>
         c.SubjectName.RawData.AsSpan().SequenceEqual(c.IssuerName.RawData);
 
-    private static void DisposeAll(X509Certificate2? first, IEnumerable<X509Certificate2> others)
+    private static void DisposeAll(X509Certificate2? first, IEnumerable<X509Certificate2?> others)
     {
         first?.Dispose();
         foreach (var c in others)
         {
-            c.Dispose();
+            c?.Dispose();
         }
     }
 }

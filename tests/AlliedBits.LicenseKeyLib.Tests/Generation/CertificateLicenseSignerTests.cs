@@ -1,6 +1,7 @@
 // Copyright (c) Allied Bits Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using AlliedBits.LicenseKeyLib.Generation;
@@ -276,27 +277,82 @@ public class CertificateLicenseSignerTests
     }
 
     [Fact]
-    public void FromStore_finds_signs_and_the_certificate_is_removed()
+    public void FromCertificate_refuses_a_null_or_self_issued_ca_certificate_and_disposes_owned_ones()
+    {
+        using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1));
+        var ex = Assert.Throws<ArgumentException>(
+            () => CertificateLicenseSigner.FromCertificate(pki.Signer, [pki.Intermediates[0], null!]));
+        Assert.StartsWith("null-ca-certificate", ex.Message);
+        Assert.Equal("caCertificates", ex.ParamName);
+
+        ex = Assert.Throws<ArgumentException>(
+            () => CertificateLicenseSigner.FromCertificate(pki.Signer, [pki.Intermediates[0], pki.Root]));
+        Assert.StartsWith("root-in-ca-certificates", ex.Message);
+
+        // Owned: the signer certificate and the CA certificates are disposed on the refusal path.
+        var signerCopy = X509CertificateLoader.LoadCertificate(pki.Signer.RawData);
+        using var key = pki.Signer.GetECDsaPrivateKey()!;
+        var owned = signerCopy.CopyWithPrivateKey(key);
+        signerCopy.Dispose();
+        var ca = X509CertificateLoader.LoadCertificate(pki.Intermediates[0].RawData);
+        var root = X509CertificateLoader.LoadCertificate(pki.Root.RawData);
+        Assert.Throws<ArgumentException>(() => CertificateLicenseSigner.FromCertificate(owned, [ca, root], ownsCertificates: true));
+        Assert.Throws<CryptographicException>(() => owned.GetECDsaPrivateKey());
+        Assert.Throws<CryptographicException>(() => ca.GetPublicKey());
+        Assert.Throws<CryptographicException>(() => root.GetPublicKey());
+    }
+
+    [Fact]
+    public void FromStore_refuses_a_bad_ca_list_before_touching_the_store_and_disposes_it()
+    {
+        using var pki = TestPki.Create();
+        var root = X509CertificateLoader.LoadCertificate(pki.Root.RawData);
+        var ex = Assert.Throws<ArgumentException>(
+            () => CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, new string('A', 40), [root]));
+        Assert.StartsWith("root-in-ca-certificates", ex.Message);
+        Assert.Throws<CryptographicException>(() => root.GetPublicKey());
+        ex = Assert.Throws<ArgumentException>(
+            () => CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, new string('A', 40), [null!]));
+        Assert.StartsWith("null-ca-certificate", ex.Message);
+    }
+
+    [Fact]
+    public void FromStore_reports_a_malformed_thumbprint_with_its_own_parameter_name()
+    {
+        var ex = Assert.Throws<ArgumentException>(() => CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, "12"));
+        Assert.Equal("thumbprint", ex.ParamName);
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public void FromStore_finds_signs_and_the_certificate_and_key_are_removed()
     {
         Assert.SkipUnless(
             OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("LICENSEKEYLIB_STORE_TESTS") == "1",
             "Set LICENSEKEYLIB_STORE_TESTS=1 on Windows to run the certificate store test.");
 
-        using var pki = TestPki.Create();
-        var password = NewPassword();
-        // Re-load the signer with a persisted key so that the store keeps it.
-        using var persisted = X509CertificateLoader.LoadPkcs12(
-            pki.Signer.ExportPkcs12(Pkcs12ExportPbeParameters.Pbes2Aes256Sha256, password),
-            password,
-            X509KeyStorageFlags.PersistKeySet | X509KeyStorageFlags.UserKeySet);
-        using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
-        store.Open(OpenFlags.ReadWrite);
-        store.Add(persisted);
+        var name = "LicenseKeyLib-test-" + Guid.NewGuid();
+        var key = CngKey.Create(
+            CngAlgorithm.ECDsaP256,
+            name,
+            new CngKeyCreationParameters { ExportPolicy = CngExportPolicies.None, KeyCreationOptions = CngKeyCreationOptions.None });
+        X509Certificate2? stored = null;
+        X509Store? store = null;
         try
         {
-            var spaced = string.Join(" ", Enumerable.Range(0, 20).Select(i => persisted.Thumbprint.Substring(i * 2, 2)));
-            using var signer = CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, spaced);
-            Assert.True(Verify(signer.Suite, signer.Certificate, signer.Sign(Data)));
+            using var ecdsa = new ECDsaCng(key);
+            var request = new CertificateRequest("CN=LicenseKeyLib store test", ecdsa, HashAlgorithmName.SHA256);
+            using var selfSigned = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            stored = X509CertificateLoader.LoadCertificate(selfSigned.RawData).CopyWithPrivateKey(ecdsa);
+            store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
+            store.Open(OpenFlags.ReadWrite);
+            store.Add(stored);
+
+            var spaced = string.Join(" ", Enumerable.Range(0, 20).Select(i => stored.Thumbprint.Substring(i * 2, 2)));
+            using (var signer = CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, spaced))
+            {
+                Assert.True(Verify(signer.Suite, signer.Certificate, signer.Sign(Data)));
+            }
 
             var missing = Assert.Throws<InvalidOperationException>(
                 () => CertificateLicenseSigner.FromStore(StoreLocation.CurrentUser, new string('0', 40)));
@@ -304,7 +360,17 @@ public class CertificateLicenseSignerTests
         }
         finally
         {
-            store.Remove(persisted);
+            if (stored is not null)
+            {
+                store?.Remove(stored);
+            }
+
+            store?.Dispose();
+            stored?.Dispose();
+            key.Delete();
+            key.Dispose();
         }
+
+        Assert.False(CngKey.Exists(name));
     }
 }
