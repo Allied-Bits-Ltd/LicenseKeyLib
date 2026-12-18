@@ -82,8 +82,9 @@ public static class SignatureSuites
             using var rsa = certificate.GetRSAPublicKey();
             return rsa?.KeySize ?? 0;
         }
-        catch (CryptographicException)
+        catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException)
         {
+            // A key the platform cannot load (PlatformNotSupportedException on macOS) is treated as no RSA key.
             return 0;
         }
     }
@@ -111,8 +112,9 @@ public static class SignatureSuites
 
             parameters = ecdsa.ExportParameters(false);
         }
-        catch (CryptographicException)
+        catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException)
         {
+            // A key the platform cannot load (PlatformNotSupportedException on macOS) is treated as no known curve.
             return 0;
         }
 

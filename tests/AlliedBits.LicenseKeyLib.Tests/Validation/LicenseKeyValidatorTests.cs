@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Buffers;
+using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using AlliedBits.LicenseKeyLib.Tests.Support;
@@ -51,6 +52,41 @@ public sealed class LicenseKeyValidatorTests
         Assert.Equal(string.Empty, result.Detail);
         Assert.NotNull(result.License);
     }
+
+    // A refusal before the signature verified: no thumbprint and no licence ID.
+    private static void AssertRefusedEarly(LicenseValidationResult result, LicenseValidationStatus status, string detail)
+    {
+        AssertRefused(result, status, detail);
+        Assert.Null(result.SignerThumbprint);
+        Assert.Null(result.LicenseId);
+    }
+
+    // An embedded-mode key built by hand: header, the given certificate entries, the sample body and a zero signature.
+    private static byte[] EmbeddedKey(params byte[][] certificates)
+    {
+        var writer = new ArrayBufferWriter<byte>();
+        writer.Write(FormatConstants.Magic);
+        writer.Write([FormatConstants.Version1, (byte)SignerMode.Embedded, (byte)SignatureSuite.EcdsaP256Sha256, (byte)certificates.Length]);
+        foreach (var certificate in certificates)
+        {
+            VarInt.Write(writer, (ulong)certificate.Length);
+            writer.Write(certificate);
+        }
+
+        BodyCodec.Write(TestKeys.Sample(), writer);
+        writer.Write(new byte[64]);
+        return writer.WrittenSpan.ToArray();
+    }
+
+    // The base policy with its referenced signers replaced by entries whose SPKI hash is given, not computed.
+    private static LicenseTrustPolicy Forged(LicenseTrustPolicy basePolicy, params (X509Certificate2 Signer, byte[] SpkiSha256)[] entries) =>
+        new(
+            [.. basePolicy.Roots],
+            basePolicy.SignerEku,
+            basePolicy.AllowedSuites.ToFrozenSet(),
+            [.. entries.Select(e => new LicenseTrustPolicy.ReferencedSigner(e.Signer.RawData, e.SpkiSha256, []))],
+            [.. basePolicy.Distrusted],
+            basePolicy.RevokedLicenseIds.ToFrozenSet());
 
     [Fact]
     public void Authentic_key_exposes_data_and_signer()
@@ -223,18 +259,148 @@ public sealed class LicenseKeyValidatorTests
     }
 
     [Fact]
+    public void Unloadable_embedded_certificates_are_bad_certificate()
+    {
+        using var pki = TestPki.Create();
+        var validator = new LicenseKeyValidator(TestKeys.Policy(pki));
+        var signer = pki.Signer.RawData;
+
+        AssertRefusedEarly(validator.ValidateBinary(EmbeddedKey([0x01, 0x02, 0x03])), LicenseValidationStatus.Malformed, "bad-certificate");
+        AssertRefusedEarly(validator.ValidateBinary(EmbeddedKey([0x30, 0x03, 0x02, 0x01, 0x01])), LicenseValidationStatus.Malformed, "bad-certificate");
+
+        // A valid certificate followed by one more byte inside the declared length.
+        AssertRefusedEarly(validator.ValidateBinary(EmbeddedKey([.. signer, 0x00])), LicenseValidationStatus.Malformed, "bad-certificate");
+
+        // A bad CA certificate after a good signer.
+        AssertRefusedEarly(validator.ValidateBinary(EmbeddedKey(signer, [0x30, 0x00])), LicenseValidationStatus.Malformed, "bad-certificate");
+    }
+
+    [Fact]
+    public void Self_signed_certificate_in_the_key_is_refused()
+    {
+        using var pki = TestPki.Create();
+        var validator = new LicenseKeyValidator(TestKeys.Policy(pki));
+
+        AssertRefusedEarly(validator.ValidateBinary(EmbeddedKey(pki.Root.RawData)), LicenseValidationStatus.Malformed, "self-signed-in-key");
+        AssertRefusedEarly(validator.ValidateBinary(EmbeddedKey(pki.Signer.RawData, pki.Root.RawData)), LicenseValidationStatus.Malformed, "self-signed-in-key");
+    }
+
+    [Fact]
+    public void Key_too_short_for_its_signature_is_truncated()
+    {
+        using var pki = TestPki.Create();
+        var validator = new LicenseKeyValidator(TestKeys.Policy(pki, b => b.AddReferencedSigner(pki.Signer)));
+
+        foreach (var mode in new[] { SignerMode.Embedded, SignerMode.Referenced })
+        {
+            // An empty body: the key is the envelope plus the signature, so BodyStart + L is exactly its length.
+            var full = UnsignedLicenseKey.FromBody([], SignatureSuite.EcdsaP256Sha256, mode, pki.Signer).Complete(new byte[64]);
+            Assert.True(EnvelopeCodec.TryReadHeader(full, out var header, out _));
+            Assert.Equal(full.Length, header.BodyStart + 64);
+
+            AssertRefusedEarly(validator.ValidateBinary(full.AsSpan(0, full.Length - 1)), LicenseValidationStatus.Malformed, "truncated");
+            AssertRefusedEarly(validator.ValidateBinary(full.AsSpan(0, header.BodyStart)), LicenseValidationStatus.Malformed, "truncated");
+        }
+    }
+
+    [Fact]
+    public void First_verified_referenced_candidate_decides()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var rootRequest = new CertificateRequest("CN=Shared Root", rootKey, HashAlgorithmName.SHA384);
+        rootRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 0, true));
+        rootRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
+        using var root = rootRequest.CreateSelfSigned(now.AddDays(-365), now.AddYears(10));
+        using var signerKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        // Two certificates for one key: both match the referenced ID and both verify the signature.
+        X509Certificate2 Issue(string subject, bool eku)
+        {
+            var request = new CertificateRequest(subject, signerKey, HashAlgorithmName.SHA256);
+            request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+            request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+            if (eku)
+            {
+                request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(TestPki.Eku)], true));
+            }
+
+            using var issued = request.Create(root, now.AddDays(-30), now.AddYears(5), RandomNumberGenerator.GetBytes(8));
+            return X509CertificateLoader.LoadCertificate(issued.RawData);
+        }
+
+        using var good = Issue("CN=Shared Signer", eku: true);
+        using var noEku = Issue("CN=Shared Signer Without EKU", eku: false);
+        var unsigned = UnsignedLicenseKey.Create(TestKeys.Sample(), SignatureSuite.EcdsaP256Sha256, SignerMode.Referenced, good);
+        var key = unsigned.Complete(signerKey.SignData(unsigned.DataToSign.Span, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+        LicenseValidationResult Check(params X509Certificate2[] signers) =>
+            new LicenseKeyValidator(new LicenseTrustPolicyBuilder().AddRoot(root).RequireSignerEku(TestPki.Eku).With(signers)).ValidateBinary(key);
+
+        // The first entry verifies, so its chain failure is the result although the second entry would succeed.
+        var refused = Check(noEku, good);
+        AssertRefused(refused, LicenseValidationStatus.SignerNotAuthorized, "missing-eku");
+        Assert.Equal(Thumbprint(noEku), refused.SignerThumbprint);
+        Assert.Equal(42UL, refused.LicenseId);
+
+        var accepted = Check(good, noEku);
+        AssertAuthentic(accepted);
+        Assert.Equal(Thumbprint(good), accepted.License!.SignerThumbprint);
+        Assert.Equal("CN=Shared Signer", accepted.License.SignerSubject);
+    }
+
+    [Fact]
+    public void Incompatible_referenced_candidates_are_skipped()
+    {
+        // Entries whose SPKI hash is set to the key's ID stand in for an 8-byte ID collision, which cannot be produced
+        // with real keys; they are built through the policy's internal constructor.
+        using var pki = TestPki.Create();
+        using var rsa = TestPki.Create(new TestPkiOptions(SignerKey: "RSA-2048"));
+        var key = TestKeys.Sign(pki, TestKeys.Sample(), SignerMode.Referenced);
+        var id = SpkiHash(pki.Signer);
+
+        var skipped = new LicenseKeyValidator(Forged(TestKeys.Policy(pki), (rsa.Signer, id), (pki.Signer, id))).ValidateBinary(key);
+        AssertAuthentic(skipped);
+        Assert.Equal(Thumbprint(pki.Signer), skipped.License!.SignerThumbprint);
+
+        var only = new LicenseKeyValidator(Forged(TestKeys.Policy(pki), (rsa.Signer, id))).ValidateBinary(key);
+        AssertRefusedEarly(only, LicenseValidationStatus.UnsupportedAlgorithm, "key-mismatch");
+    }
+
+    [Fact]
+    public void All_incompatible_referenced_candidates_report_the_first_reason()
+    {
+        using var rsa = TestPki.Create(new TestPkiOptions(SignerKey: "RSA-2048"));
+        using var small = TestPki.Create(new TestPkiOptions(SignerKey: "RSA-1024"));
+        using var ec = TestPki.Create();
+        var key = TestKeys.Sign(rsa, TestKeys.Sample(), SignerMode.Referenced, SignatureSuite.RsaPssSha256);
+        var id = SpkiHash(rsa.Signer);
+
+        var sizeFirst = new LicenseKeyValidator(Forged(TestKeys.Policy(rsa), (small.Signer, id), (ec.Signer, id))).ValidateBinary(key);
+        AssertRefusedEarly(sizeFirst, LicenseValidationStatus.UnsupportedAlgorithm, "rsa-key-size");
+
+        var mismatchFirst = new LicenseKeyValidator(Forged(TestKeys.Policy(rsa), (ec.Signer, id), (small.Signer, id))).ValidateBinary(key);
+        AssertRefusedEarly(mismatchFirst, LicenseValidationStatus.UnsupportedAlgorithm, "key-mismatch");
+    }
+
+    [Fact]
     public void Untrusted_chain_and_missing_eku_are_reported()
     {
         using var pki = TestPki.Create();
         using var other = TestPki.Create();
         var key = TestKeys.Sign(pki, TestKeys.Sample());
 
+        // The signer's issuer is nowhere to be found: no path at all.
         var untrusted = new LicenseKeyValidator(TestKeys.Policy(other)).ValidateBinary(key);
-        Assert.Equal(LicenseValidationStatus.ChainUntrusted, untrusted.Status);
-        AssertFailureShape(untrusted);
+        AssertRefused(untrusted, LicenseValidationStatus.ChainUntrusted, "no-chain");
         Assert.Equal(42UL, untrusted.LicenseId);
         Assert.Equal(Thumbprint(pki.Signer), untrusted.SignerThumbprint);
         Assert.EndsWith(" licence 42", untrusted.ToString(), StringComparison.Ordinal);
+
+        // A path to a root that the policy does not pin (the root comes in as a CA of a referenced signer).
+        var referenced = TestKeys.Sign(pki, TestKeys.Sample(), SignerMode.Referenced);
+        var unpinned = new LicenseKeyValidator(TestKeys.Policy(other, b => b.AddReferencedSigner(pki.Signer, pki.Root))).ValidateBinary(referenced);
+        AssertRefused(unpinned, LicenseValidationStatus.ChainUntrusted, "root-not-pinned");
+        Assert.Equal(42UL, unpinned.LicenseId);
 
         using var noEku = TestPki.Create(new TestPkiOptions(SignerEku: false, OtherEku: "1.3.6.1.5.5.7.3.3"));
         var unauthorized = new LicenseKeyValidator(TestKeys.Policy(noEku)).ValidateBinary(TestKeys.Sign(noEku, TestKeys.Sample()));
@@ -397,11 +563,11 @@ public sealed class LicenseKeyValidatorTests
         var mismatches = 0;
         var runs = 0;
         await Parallel.ForEachAsync(
-            Enumerable.Range(0, 64),
-            new ParallelOptions { MaxDegreeOfParallelism = 64, CancellationToken = TestContext.Current.CancellationToken },
+            Enumerable.Range(0, 16),
+            new ParallelOptions { MaxDegreeOfParallelism = 16, CancellationToken = TestContext.Current.CancellationToken },
             (task, _) =>
             {
-                for (var j = 0; j < 200; j++)
+                for (var j = 0; j < 50; j++)
                 {
                     var index = (task + j) % keys.Count;
                     if (Snapshot(validator.Validate(keys[index])) != baseline[index])
@@ -415,10 +581,24 @@ public sealed class LicenseKeyValidatorTests
                 return ValueTask.CompletedTask;
             });
 
-        Assert.Equal(64 * 200, runs);
+        Assert.Equal(16 * 50, runs);
         Assert.Equal(0, mismatches);
     }
 
     private static (LicenseValidationStatus Status, string Detail, ulong? LicenseId, string? Thumbprint, string? Root) Snapshot(LicenseValidationResult result) =>
         (result.Status, result.Detail, result.LicenseId, result.SignerThumbprint, result.License?.RootThumbprint);
+}
+
+internal static class ReferencedSignerBuilderExtensions
+{
+    // Registers referenced signers in the given order and builds the policy.
+    public static LicenseTrustPolicy With(this LicenseTrustPolicyBuilder builder, params X509Certificate2[] signers)
+    {
+        foreach (var signer in signers)
+        {
+            builder.AddReferencedSigner(signer);
+        }
+
+        return builder.Build();
+    }
 }

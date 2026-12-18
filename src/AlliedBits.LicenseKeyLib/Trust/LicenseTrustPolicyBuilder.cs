@@ -131,6 +131,12 @@ public sealed class LicenseTrustPolicyBuilder
     }
 
     /// <summary>Registers a signer certificate that keys can reference by its SPKI hash, with the CA certificates that lead to a pinned root.</summary>
+    /// <remarks>
+    /// When several registered signers share a public key (for example a renewed certificate for the same key), the
+    /// validator tries them in registration order and the first one whose signature verifies is the signer: its chain
+    /// decides the result, even when it fails and a later entry would have succeeded. Register the preferred
+    /// certificate first, and remove certificates that should no longer be used.
+    /// </remarks>
     /// <param name="signer">The signer certificate.</param>
     /// <param name="caCertificates">The CA certificates between the signer and the root.</param>
     /// <returns>This builder.</returns>

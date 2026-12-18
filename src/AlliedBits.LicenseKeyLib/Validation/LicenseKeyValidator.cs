@@ -278,9 +278,10 @@ public sealed class LicenseKeyValidator
                 return null;
             }
         }
-        catch (CryptographicException)
+        catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException)
         {
-            // Reported as an invalid signature below.
+            // Reported as an invalid signature below. Some platforms (macOS) refuse a key or padding they cannot
+            // handle with PlatformNotSupportedException; that must fail closed, never escape.
         }
 
         return new CodecError(LicenseValidationStatus.SignatureInvalid, "signature");
@@ -299,14 +300,16 @@ public sealed class LicenseKeyValidator
             reason = problem;
             return false;
         }
-        catch (CryptographicException)
+        catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException)
         {
+            // A platform that cannot load the key (PlatformNotSupportedException on macOS) fails closed.
             reason = "key-mismatch";
             return false;
         }
     }
 
-    // Loads one certificate; DER only, with nothing before or after it. Null when the bytes are refused.
+    // Loads one certificate, or returns null when the bytes are refused. The loaded certificate's RawData must equal
+    // the embedded bytes exactly, which refuses PEM, trailing bytes and anything the loader re-encodes.
     // The loader parses some fields lazily, and on Windows a malformed extension (an empty OID) surfaces as an
     // ArgumentException on first access. Every field the later steps read is therefore parsed here, where both
     // exception types mean "not a usable certificate"; later accesses re-read the same bytes and cannot fail.
