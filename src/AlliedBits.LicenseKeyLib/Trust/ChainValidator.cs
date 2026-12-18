@@ -84,7 +84,8 @@ internal static class ChainValidator
             error = default;
             return true;
         }
-        catch (CryptographicException)
+        // Validate never throws: a platform that refuses a certificate or an operation in its own way is a failed chain.
+        catch (Exception e) when (e is CryptographicException or ArgumentException or PlatformNotSupportedException)
         {
             if (chain is not null)
             {

@@ -222,7 +222,8 @@ public sealed class LicenseKeyValidator
                 chain.Chain[^1].GetCertHashString(HashAlgorithmName.SHA256));
             return LicenseValidationResult.Authentic(license);
         }
-        catch (CryptographicException)
+        // Validate never throws: a platform that refuses a certificate or an operation in its own way is a failed chain.
+        catch (Exception e) when (e is CryptographicException or ArgumentException or PlatformNotSupportedException)
         {
             return LicenseValidationResult.Failure(LicenseValidationStatus.ChainUntrusted, "no-chain", licenseId, thumbprint);
         }
