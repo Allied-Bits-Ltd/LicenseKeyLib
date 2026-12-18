@@ -6,8 +6,8 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <PackageId>AlliedBits.LicenseKeyLib</PackageId>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <Description>Validation of signed licence keys for .NET.</Description>
-    <PackageTags>license;licence;key;validation;signature</PackageTags>
+    <Description>Validates signed licence keys offline: a compact, fully specified key format in Crockford Base32 text, signatures by X.509 certificates that chain to roots pinned in the product, and evaluation of term, version coverage and update eligibility. Licensed products reference only this package.</Description>
+    <PackageTags>licensing;license-key;licence;license;validation;signature;x509;ecdsa;offline</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
