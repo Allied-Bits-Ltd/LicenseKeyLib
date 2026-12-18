@@ -345,13 +345,16 @@ than in proportion to the input.
 
 A validator is configured with a **trust policy**: one or more pinned root certificates, the required signer
 extended key usage (EKU) OID, the allowed suites (default 1–5), optional referenced signers with their CA
-certificates, distrusted certificates and revoked licence IDs ([trust-model.md](trust-model.md)). It processes a key
-in this order and stops at the first failure:
+certificates, distrusted certificates and revoked licence IDs ([trust-model.md](trust-model.md)). A pinned root MUST
+be self-issued (its encoded subject name equals its encoded issuer name) and MUST have a basic constraints extension
+with cA true; a policy refuses any other certificate as a root when it is built. Its key usage and EKU are not
+checked. The validator processes a key in this order and stops at the first failure:
 
 1. **Text.** Decode the key text (section 8.2). Failure: `Corrupted`.
-2. **Envelope.** Check the binary size, magic, version, flags and suite (section 3.1), then the structure of the
-   signer section (section 3.2: count, lengths, presence of the bytes). Failures: `Malformed`,
-   `UnsupportedFormatVersion`, `UnsupportedAlgorithm` (unknown suite).
+2. **Envelope.** Check the binary size (more than 16384 bytes: `Malformed` `too-long`; fewer than 7 bytes:
+   `Malformed` `truncated`, before the magic or the version is examined), then the magic, version, flags and suite
+   (section 3.1), then the structure of the signer section (section 3.2: count, lengths, presence of the bytes).
+   Failures: `Malformed`, `UnsupportedFormatVersion`, `UnsupportedAlgorithm` (unknown suite).
 3. **Suite.** The suite MUST be allowed by the policy: `UnsupportedAlgorithm`.
 4. **Signer and signature.**
    - Embedded: load every embedded certificate (section 3.2 rules: `Malformed`), take the first as the signer,
@@ -362,14 +365,23 @@ in this order and stops at the first failure:
      the suite or whose signature does not verify. The first candidate whose signature verifies is the signer and
      decides the rest of validation, even if its chain then fails and a later candidate would have succeeded. If no
      candidate fits the suite: `UnsupportedAlgorithm`; if signatures were checked and none verified:
-     `SignatureInvalid`.
+     `SignatureInvalid`; if every candidate that fits the suite needs a longer signature than the bytes after the
+     signer section hold, so that no signature could be checked: `Malformed` `truncated`.
 5. **Body.** Parse the body strictly (sections 6 and 7): `Malformed` or `UnsupportedCriticalField`. The body is only
-   parsed once the signature verified, so the contents of a forged key are never interpreted.
-6. **Chain.** Build a certification path from the signer to a pinned root, using as intermediates only the key's
-   embedded CA certificates and, in referenced mode, the candidate's CA certificates from the policy. Then check, the
-   same way on every platform:
-   1. every certificate signature in the path verifies, and no other path problem is present (for example an
-      unsupported critical extension): otherwise `ChainUntrusted`;
+   parsed once the signature verified, so the contents of a forged key are never interpreted. Precedence: the body is
+   read in wire order, and every problem found while reading is reported as it is met: varint and length errors,
+   truncation, the licence flags, the ranges of the core fields, the text rules, field number range and order, wrong
+   wire types, unknown critical fields, the date range, and values that do not fit 0 … 2³¹−1. Only after the whole
+   body has been read are the tighter ranges of cooldown days (1–3650) and of the major version limit (≥ 1) and the
+   combination rules of section 6.3 checked. So a body with an unknown critical field after a cooldown of 0 reports
+   `UnsupportedCriticalField`, not `out-of-range:cooldown-days`.
+6. **Chain.** Build a certification path from the signer to a pinned root. A conforming validator MUST be able to
+   build the path from the key's embedded CA certificates (or, in referenced mode, the candidate's CA certificates
+   from the policy) alone, and MUST NOT require any other certificate. Then check, the same way on every platform:
+   1. the path is sound: every certificate's signature verifies with its issuer's key, every certificate's issuer
+      name matches the subject name of the next certificate, the path has no cycle, no certificate has a critical
+      extension the path validation does not handle, and the path ends at a pinned root; otherwise
+      `ChainUntrusted`;
    2. the last certificate is one of the pinned roots, compared by DER bytes: `ChainUntrusted`;
    3. the path has at most 4 certificates, root included: `ChainUntrusted`;
    4. every certificate in the path, root included, was valid on the licence's issue date, with one day of
@@ -387,6 +399,11 @@ in this order and stops at the first failure:
 
    Certificates are checked at the issue date, not at the current time: a licence stays valid after its signer or
    root certificate expires. No revocation lists or online checks are used.
+
+   Note on this library: on Windows, the operating system's chain engine may additionally obtain intermediate
+   certificates from the operating system's stores. That can never create trust, because the last element of the
+   path must still equal a pinned root byte for byte and pass the checks above; but an entry in the Windows Disallowed
+   store may make a valid key fail with `ChainUntrusted` `no-chain` on that machine.
 7. **Distrust and revocation.** If any certificate in the path (signer, CA or root) has a SubjectPublicKeyInfo whose
    SHA-256 is on the policy's distrust list, and the entry refuses this licence (no cut-off date, or issue date on or
    after the cut-off, and the licence ID is not on the entry's allow-list): `SignerDistrusted`. If the licence ID is
@@ -471,7 +488,7 @@ codes as diagnostic text for logs ([validation.md](validation.md#logging-and-loc
   `UnsupportedFormatVersion`.
 - **New suites** get new suite IDs; old validators refuse them as `UnsupportedAlgorithm`.
 - **Frozen vectors.** Keys issued under this document validate with every later library version. The vectors in
-  `testvectors/v1/` are never changed; they are checked on every build.
+  `testvectors/v1/` are never changed; they are checked by the test suite.
 
 ## 14. Worked example
 

@@ -76,9 +76,10 @@ Path length constraints are enforced by the library itself, the same way on ever
 handling of them is switched off so that it cannot differ between Windows, macOS and Linux.
 
 On Windows the chain engine may also take intermediate certificates from the operating system's stores. That cannot
-create trust: the path must still end at a pinned root and pass the checks above. It can, however, make a valid key
-fail on one machine: a certificate of the key's chain placed in the Windows Disallowed store makes the chain engine
-refuse the path (`ChainUntrusted`, `no-chain`).
+create trust: the path must still end at a pinned root and pass the checks above. It may, however, make a valid key
+fail on one machine: a certificate of the key's chain placed in the Windows Disallowed store is expected to make the
+chain engine refuse the path (`ChainUntrusted`, `no-chain`). This Windows behaviour follows from how the platform
+builds chains; it has not been verified by the test suite.
 
 ## Why the issue date
 

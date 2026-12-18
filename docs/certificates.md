@@ -67,7 +67,7 @@ Platform notes:
 
 | Platform | What `FromStore` reaches |
 |---|---|
-| Windows | The CNG key storage providers and legacy CSPs behind the store, including smart cards and USB tokens whose minidriver or KSP registers the certificate in the user's store. |
+| Windows | The CNG key storage providers and legacy CSPs behind the store; this is expected to include smart cards and USB tokens whose minidriver or KSP registers the certificate in the user's store (see the manual test procedure below). |
 | macOS | Only the default keychain (usually the login keychain). A certificate whose key is elsewhere is not found. |
 | Linux | `X509Store` is a directory of files managed by .NET, with no hardware support. For a key in an OpenSSL provider (a PKCS#11 token, a TPM), wrap the key yourself and use `FromCertificate` (below). |
 
@@ -92,10 +92,11 @@ using var signer = CertificateLicenseSigner.FromPkcs12File("signer.pfx", Environ
 ## Hardware tokens
 
 The library does nothing token-specific: it signs through whatever `ECDsa` or `RSA` object the platform returns for
-the certificate's key. Hardware therefore works wherever .NET exposes the key:
+the certificate's key. Hardware is therefore expected to work wherever .NET exposes the key. None of the following has
+been verified beyond the manual test procedure below; run it for every token before relying on it.
 
-- **Windows:** use `FromStore`. Smart cards and tokens with a CNG key storage provider work; the provider asks for
-  the PIN.
+- **Windows:** use `FromStore`. Smart cards and tokens with a CNG key storage provider are expected to work; the
+  provider asks for the PIN.
 - **macOS:** use `FromStore` with a certificate in the default keychain.
 - **Linux:** load the key through an OpenSSL provider and pass it to `FromCertificate`:
 

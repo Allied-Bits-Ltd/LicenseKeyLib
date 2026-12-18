@@ -110,7 +110,7 @@ The library proves that a key is genuine and evaluates term and versions. Everyt
 | Field | Product's job |
 |---|---|
 | `LicenseTypeId` | Refuse types the product does not know; map known ones to editions. |
-| `Seats` | Count users, servers or installations as the licence terms say. −1 is unlimited worldwide, 0 unlimited within one country (the product cannot know the country; treat it as unlimited and leave the rest to the licence terms). |
+| `Seats` | −1 unlimited worldwide, 0 unlimited within one country, 1 or more a count; how to enforce it is the product's decision. |
 | `Features` | Enable the modules whose bits are set; ignore unknown bits. Bits only grant. |
 | `IsEvaluation` | Show "evaluation" in the UI, add watermarks, or refuse production use, as the product's terms say. |
 | `CustomData` | Parse the product's own layout (start it with a layout-version byte), and enforce it. |

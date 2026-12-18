@@ -181,8 +181,8 @@ public sealed class ExternalLicenseSigner(X509Certificate2 certificate, ECDsa ke
 }
 ```
 
-A service that signs a digest rather than the data receives `SHA-256(data)` for suite 1 (SHA-384 for suites 2 and 5,
-SHA-512 for suite 3). The generator checks the signature's length, and the self-check verifies it.
+A service that signs a digest rather than the data receives the hash of the data: SHA-256 for suites 1, 4 and 6,
+SHA-384 for suites 2 and 5, SHA-512 for suite 3. The generator checks the signature's length, and the self-check verifies it.
 
 ## Keeping records
 

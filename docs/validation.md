@@ -45,7 +45,7 @@ if (result.IsAuthentic)
 | Method | Effect | Refusals (`ArgumentException` message starts with) |
 |---|---|---|
 | `AddRoot(X509Certificate2)`, `AddRoot(ReadOnlySpan<byte> der)` | Pins a root. Duplicates are ignored. | `root-not-self-signed`, `root-not-ca`, `bad-certificate` |
-| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text. | `bad-certificate` (also when there is no block) |
+| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text; if one block is refused, none is pinned. | `bad-certificate` (also when there is no block), `root-not-self-signed`, `root-not-ca` |
 | `RequireSignerEku(string oid)` | Sets the required signer EKU; a later call replaces it. | `bad-oid` |
 | `AllowSuites(params SignatureSuite[])` | Replaces the allowed suites (default 1–5). | `no-suites`, `unknown-suite` |
 | `AddReferencedSigner(signer, params caCertificates)` | Registers a signer for referenced keys. | `self-signed-in-key` |
@@ -118,7 +118,9 @@ What the library does not judge, and the product must:
 
 - **Licence type.** The validator does not know which types a product has. A product must refuse a licence type it does
   not know.
-- **Evaluation flag, features, seats, custom data.** The library exposes them; the product decides what they mean and
+- **Seats.** The format defines what the value means (−1 unlimited worldwide, 0 unlimited within one country, 1 or
+  more a count); the library exposes it and the product enforces it.
+- **Evaluation flag, features, custom data.** The library exposes them; the product decides what they mean and
   enforces them. Feature bits only grant: a product ignores bits it does not know.
 
 ## Logging and localization
