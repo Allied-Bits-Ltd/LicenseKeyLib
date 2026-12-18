@@ -1,0 +1,13 @@
+#nullable enable
+AlliedBits.LicenseKeyLib.LicenseKeyText
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.LicenseKeyTextFormat() -> void
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.LineWidth.get -> int
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.LineWidth.init -> void
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.UseGroups.get -> bool
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.UseGroups.init -> void
+const AlliedBits.LicenseKeyLib.LicenseKeyText.MaxTextLength = 32768 -> int
+static AlliedBits.LicenseKeyLib.LicenseKeyText.Encode(System.ReadOnlySpan<byte> data, AlliedBits.LicenseKeyLib.LicenseKeyTextFormat? format = null) -> string!
+static AlliedBits.LicenseKeyLib.LicenseKeyText.TryDecode(System.ReadOnlySpan<char> text, out byte[]? data, out string? error) -> bool
+static AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.Grouped.get -> AlliedBits.LicenseKeyLib.LicenseKeyTextFormat!
+static AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.SingleLine.get -> AlliedBits.LicenseKeyLib.LicenseKeyTextFormat!
