@@ -94,3 +94,8 @@ AlliedBits.LicenseKeyLib.SignerMode.Referenced = 1 -> AlliedBits.LicenseKeyLib.S
 AlliedBits.LicenseKeyLib.SignatureSuites
 static AlliedBits.LicenseKeyLib.SignatureSuites.DefaultFor(System.Security.Cryptography.X509Certificates.X509Certificate2! certificate) -> AlliedBits.LicenseKeyLib.SignatureSuite?
 static AlliedBits.LicenseKeyLib.SignatureSuites.IsCompatible(AlliedBits.LicenseKeyLib.SignatureSuite suite, System.Security.Cryptography.X509Certificates.X509Certificate2! certificate, out string? reason) -> bool
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey.Complete(System.ReadOnlySpan<byte> signature) -> byte[]!
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey.DataToSign.get -> System.ReadOnlyMemory<byte>
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey.SignatureLength.get -> int
+static AlliedBits.LicenseKeyLib.UnsignedLicenseKey.Create(AlliedBits.LicenseKeyLib.LicenseData! data, AlliedBits.LicenseKeyLib.SignatureSuite suite, AlliedBits.LicenseKeyLib.SignerMode mode, System.Security.Cryptography.X509Certificates.X509Certificate2! signerCertificate, System.Collections.Generic.IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2!>? caCertificates = null) -> AlliedBits.LicenseKeyLib.UnsignedLicenseKey!
