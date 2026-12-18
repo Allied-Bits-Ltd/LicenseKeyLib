@@ -99,3 +99,26 @@ AlliedBits.LicenseKeyLib.UnsignedLicenseKey.Complete(System.ReadOnlySpan<byte> s
 AlliedBits.LicenseKeyLib.UnsignedLicenseKey.DataToSign.get -> System.ReadOnlyMemory<byte>
 AlliedBits.LicenseKeyLib.UnsignedLicenseKey.SignatureLength.get -> int
 static AlliedBits.LicenseKeyLib.UnsignedLicenseKey.Create(AlliedBits.LicenseKeyLib.LicenseData! data, AlliedBits.LicenseKeyLib.SignatureSuite suite, AlliedBits.LicenseKeyLib.SignerMode mode, System.Security.Cryptography.X509Certificates.X509Certificate2! signerCertificate, System.Collections.Generic.IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2!>? caCertificates = null) -> AlliedBits.LicenseKeyLib.UnsignedLicenseKey!
+AlliedBits.LicenseKeyLib.DistrustedCertificate
+AlliedBits.LicenseKeyLib.DistrustedCertificate.AllowedLicenseIds.get -> System.Collections.Generic.IReadOnlySet<ulong>!
+AlliedBits.LicenseKeyLib.DistrustedCertificate.CutoffDate.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.DistrustedCertificate.Refuses(System.DateOnly issueDate, ulong licenseId) -> bool
+AlliedBits.LicenseKeyLib.DistrustedCertificate.SpkiSha256.get -> System.ReadOnlyMemory<byte>
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.AllowedSuites.get -> System.Collections.Generic.IReadOnlySet<AlliedBits.LicenseKeyLib.SignatureSuite>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.Distrusted.get -> System.Collections.Generic.IReadOnlyList<AlliedBits.LicenseKeyLib.DistrustedCertificate!>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.RevokedLicenseIds.get -> System.Collections.Generic.IReadOnlySet<ulong>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.Roots.get -> System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.SignerEku.get -> string!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddReferencedSigner(System.Security.Cryptography.X509Certificates.X509Certificate2! signer, params System.Security.Cryptography.X509Certificates.X509Certificate2![]! caCertificates) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddRoot(System.ReadOnlySpan<byte> der) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddRoot(System.Security.Cryptography.X509Certificates.X509Certificate2! root) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddRootPem(string! pem) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AllowSuites(params AlliedBits.LicenseKeyLib.SignatureSuite[]! suites) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.Build() -> AlliedBits.LicenseKeyLib.LicenseTrustPolicy!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.Distrust(System.ReadOnlySpan<byte> spkiSha256, System.DateOnly? cutoffDate = null, System.Collections.Generic.IEnumerable<ulong>? allowedLicenseIds = null) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.LicenseTrustPolicyBuilder() -> void
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.RequireSignerEku(string! oid) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.Revoke(params ulong[]! licenseIds) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+static AlliedBits.LicenseKeyLib.LicenseTrustPolicy.ComputeSpkiSha256(System.Security.Cryptography.X509Certificates.X509Certificate2! certificate) -> byte[]!

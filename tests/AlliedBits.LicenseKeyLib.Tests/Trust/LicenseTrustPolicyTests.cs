@@ -1,0 +1,236 @@
+// Copyright (c) Allied Bits Ltd.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using AlliedBits.LicenseKeyLib.Tests.Support;
+
+namespace AlliedBits.LicenseKeyLib.Tests.Trust;
+
+public sealed class LicenseTrustPolicyTests
+{
+    private static LicenseTrustPolicyBuilder Valid(TestPki pki) =>
+        new LicenseTrustPolicyBuilder().AddRoot(pki.Root).RequireSignerEku(TestPki.Eku);
+
+    private static X509Certificate2 NonCaSelfSigned()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=Not A CA", key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        using var full = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        return X509CertificateLoader.LoadCertificate(full.RawData);
+    }
+
+    [Fact]
+    public void Build_without_root_throws_no_root()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => new LicenseTrustPolicyBuilder().RequireSignerEku(TestPki.Eku).Build());
+        Assert.Equal("no-root", ex.Message);
+    }
+
+    [Fact]
+    public void Build_without_eku_throws_no_signer_eku()
+    {
+        using var pki = TestPki.Create();
+        var ex = Assert.Throws<InvalidOperationException>(() => new LicenseTrustPolicyBuilder().AddRoot(pki.Root).Build());
+        Assert.Equal("no-signer-eku", ex.Message);
+    }
+
+    [Fact]
+    public void Non_ca_root_is_refused()
+    {
+        using var cert = NonCaSelfSigned();
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRoot(cert));
+        Assert.Contains("root-not-ca", ex.Message);
+    }
+
+    [Fact]
+    public void Non_self_issued_root_is_refused()
+    {
+        using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1));
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRoot(pki.Intermediates[0]));
+        Assert.Contains("root-not-self-signed", ex.Message);
+    }
+
+    [Fact]
+    public void Garbage_root_is_refused()
+    {
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRoot(new byte[] { 1, 2, 3 }));
+        Assert.Contains("bad-certificate", ex.Message);
+        ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRootPem("no certificate here"));
+        Assert.Contains("bad-certificate", ex.Message);
+    }
+
+    [Fact]
+    public void Root_can_be_added_as_der_certificate_and_pem_and_duplicates_collapse()
+    {
+        using var pki = TestPki.Create();
+        var pem = pki.Root.ExportCertificatePem();
+        var policy = new LicenseTrustPolicyBuilder()
+            .AddRoot(pki.Root)
+            .AddRoot(pki.Root.RawData)
+            .AddRootPem("text before\n" + pem + "\n" + pem)
+            .RequireSignerEku(TestPki.Eku)
+            .Build();
+        Assert.Single(policy.Roots);
+        Assert.True(policy.Roots[0].Span.SequenceEqual(pki.Root.RawData));
+    }
+
+    [Theory]
+    [InlineData("2.5.29.37")]
+    [InlineData("0.0")]
+    [InlineData("2.25.188026023633945711327794298033842712523")]
+    public void Good_oids_are_accepted(string oid)
+    {
+        using var pki = TestPki.Create();
+        Assert.Equal(oid, Valid(pki).RequireSignerEku(oid).Build().SignerEku);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("1")]
+    [InlineData("3.1")]
+    [InlineData("1..2")]
+    [InlineData("1.2.")]
+    [InlineData("1.02")]
+    [InlineData("1.a")]
+    [InlineData("1.2 .3")]
+    public void Bad_oids_are_refused(string oid)
+    {
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().RequireSignerEku(oid));
+        Assert.Contains("bad-oid", ex.Message);
+    }
+
+    [Fact]
+    public void Default_suites_are_one_to_five()
+    {
+        using var pki = TestPki.Create();
+        var policy = Valid(pki).Build();
+        Assert.Equal(
+            [SignatureSuite.EcdsaP256Sha256, SignatureSuite.EcdsaP384Sha384, SignatureSuite.EcdsaP521Sha512, SignatureSuite.RsaPssSha256, SignatureSuite.RsaPssSha384],
+            policy.AllowedSuites.OrderBy(s => s));
+    }
+
+    [Fact]
+    public void AllowSuites_replaces_the_default_and_can_allow_suite_six()
+    {
+        using var pki = TestPki.Create();
+        var policy = Valid(pki).AllowSuites(SignatureSuite.RsaPkcs1Sha256).Build();
+        Assert.Equal([SignatureSuite.RsaPkcs1Sha256], policy.AllowedSuites);
+    }
+
+    [Fact]
+    public void AllowSuites_refuses_empty_and_undefined()
+    {
+        var builder = new LicenseTrustPolicyBuilder();
+        Assert.Contains("no-suites", Assert.Throws<ArgumentException>(() => builder.AllowSuites()).Message);
+        Assert.Contains("unknown-suite", Assert.Throws<ArgumentException>(() => builder.AllowSuites((SignatureSuite)9)).Message);
+    }
+
+    [Fact]
+    public void Mutating_the_builder_after_build_does_not_change_the_policy()
+    {
+        using var pki = TestPki.Create();
+        using var other = TestPki.Create();
+        var builder = Valid(pki).Revoke(5).Distrust(new byte[32]);
+        var policy = builder.Build();
+        builder.AddRoot(other.Root).RequireSignerEku("1.2.3").AllowSuites(SignatureSuite.RsaPkcs1Sha256).Revoke(6).Distrust(new byte[32], new DateOnly(2030, 1, 1));
+        Assert.Single(policy.Roots);
+        Assert.Equal(TestPki.Eku, policy.SignerEku);
+        Assert.Equal(5, policy.AllowedSuites.Count);
+        Assert.Equal([5UL], policy.RevokedLicenseIds);
+        Assert.Single(policy.Distrusted);
+        Assert.Equal(2, builder.Build().Roots.Count);
+    }
+
+    [Fact]
+    public void Distrust_and_revoke_validate_their_arguments()
+    {
+        var builder = new LicenseTrustPolicyBuilder();
+        Assert.Contains("spki-hash-length", Assert.Throws<ArgumentException>(() => builder.Distrust(new byte[31])).Message);
+        Assert.Contains("out-of-range:license-id", Assert.Throws<ArgumentException>(() => builder.Distrust(new byte[32], null, [0UL])).Message);
+        Assert.Contains("out-of-range:license-id", Assert.Throws<ArgumentException>(() => builder.Revoke(1, 0)).Message);
+    }
+
+    [Fact]
+    public void Distrust_hash_is_copied()
+    {
+        using var pki = TestPki.Create();
+        var hash = new byte[32];
+        hash[0] = 7;
+        var policy = Valid(pki).Distrust(hash).Build();
+        hash[0] = 8;
+        Assert.Equal(7, policy.Distrusted[0].SpkiSha256.Span[0]);
+    }
+
+    [Fact]
+    public void Refuses_truth_table()
+    {
+        using var pki = TestPki.Create();
+        var all = Valid(pki).Distrust(new byte[32]).Build().Distrusted[0];
+        Assert.True(all.Refuses(new DateOnly(2000, 1, 1), 1));
+        Assert.True(all.Refuses(new DateOnly(2999, 1, 1), 1));
+
+        var cut = Valid(pki).Distrust(new byte[32], new DateOnly(2028, 1, 1), [7UL]).Build().Distrusted[0];
+        Assert.True(cut.Refuses(new DateOnly(2028, 1, 1), 1));
+        Assert.True(cut.Refuses(new DateOnly(2029, 1, 1), 1));
+        Assert.False(cut.Refuses(new DateOnly(2027, 12, 31), 1));
+        Assert.False(cut.Refuses(new DateOnly(2029, 1, 1), 7));
+        Assert.Contains(7UL, cut.AllowedLicenseIds);
+        Assert.Equal(new DateOnly(2028, 1, 1), cut.CutoffDate);
+
+        var allowListedNoCutoff = Valid(pki).Distrust(new byte[32], null, [7UL]).Build().Distrusted[0];
+        Assert.False(allowListedNoCutoff.Refuses(new DateOnly(2029, 1, 1), 7));
+        Assert.True(allowListedNoCutoff.Refuses(new DateOnly(2029, 1, 1), 8));
+    }
+
+    [Fact]
+    public void ComputeSpkiSha256_matches_export_and_independent_extraction()
+    {
+        using var pki = TestPki.Create();
+        var expected = SHA256.HashData(pki.Signer.PublicKey.ExportSubjectPublicKeyInfo());
+        var actual = LicenseTrustPolicy.ComputeSpkiSha256(pki.Signer);
+        Assert.Equal(expected, actual);
+        Assert.Equal(SHA256.HashData(Spki.Of(pki.Signer.RawData)), actual);
+    }
+
+    [Fact]
+    public void FindReferencedSigners_returns_every_entry_with_the_prefix()
+    {
+        using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1));
+        using var other = TestPki.Create();
+        var policy = Valid(pki)
+            .AddReferencedSigner(pki.Signer, pki.Intermediates[0])
+            .AddReferencedSigner(pki.Signer)
+            .AddReferencedSigner(other.Signer)
+            .Build();
+        var hash = LicenseTrustPolicy.ComputeSpkiSha256(pki.Signer);
+
+        var found = policy.FindReferencedSigners(hash.AsSpan(0, 8));
+        Assert.Equal(2, found.Count);
+        Assert.All(found, f => Assert.True(f.SignerDer.Span.SequenceEqual(pki.Signer.RawData)));
+        Assert.Single(found[0].CaDers);
+        Assert.True(found[0].CaDers[0].Span.SequenceEqual(pki.Intermediates[0].RawData));
+        Assert.Empty(found[1].CaDers);
+
+        Assert.Empty(policy.FindReferencedSigners(new byte[8]));
+        Assert.Single(policy.FindReferencedSigners(LicenseTrustPolicy.ComputeSpkiSha256(other.Signer).AsSpan(0, 8)));
+    }
+
+    [Fact]
+    public void Self_signed_referenced_signer_is_refused()
+    {
+        using var cert = NonCaSelfSigned();
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddReferencedSigner(cert));
+        Assert.Contains("self-signed-in-key", ex.Message);
+    }
+
+    [Fact]
+    public void Built_policy_is_safe_to_read_concurrently()
+    {
+        using var pki = TestPki.Create();
+        var policy = Valid(pki).AddReferencedSigner(pki.Signer).Revoke(3).Build();
+        var hash = LicenseTrustPolicy.ComputeSpkiSha256(pki.Signer);
+        Parallel.For(0, 50, _ => Assert.Single(policy.FindReferencedSigners(hash.AsSpan(0, 8))));
+    }
+}
