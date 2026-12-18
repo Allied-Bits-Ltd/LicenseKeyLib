@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AlliedBits.LicenseKeyLib.Generation</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <PackageId>AlliedBits.LicenseKeyLib.Generation</PackageId>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Description>Generation of signed licence keys for .NET.</Description>
+    <PackageTags>license;licence;key;generation;signature</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <ProjectReference Include="..\AlliedBits.LicenseKeyLib\AlliedBits.LicenseKeyLib.csproj" />
+    <InternalsVisibleTo Include="AlliedBits.LicenseKeyLib.Tests" Key="$(LicenseKeyLibPublicKey)" />
+    <InternalsVisibleTo Include="AlliedBits.LicenseKeyLib.Fuzz" Key="$(LicenseKeyLibPublicKey)" />
+  </ItemGroup>
+</Project>

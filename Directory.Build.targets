@@ -1,0 +1,6 @@
+<Project>
+  <Target Name="LicenseKeyLibCheckStrongNameKey" BeforeTargets="CoreCompile;ResolveKeySource" Condition="'$(SignAssembly)' == 'true'">
+    <Error Condition="!Exists('$(AssemblyOriginatorKeyFile)')"
+           Text="Strong-name key not found at '$(AssemblyOriginatorKeyFile)'. Ordinary builds use the committed build/LicenseKeyLib.public.snk; release builds pass the private key with -p:LicenseKeyLibKeyFile=...." />
+  </Target>
+</Project>

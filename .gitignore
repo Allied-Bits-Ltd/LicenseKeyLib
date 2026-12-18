@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+artifacts/
+# Private strong-name keys never go in the repository; only the public half of the release key is committed.
+build/*.snk
+!build/LicenseKeyLib.public.snk
+*.pfx
+*.p12
+*.key

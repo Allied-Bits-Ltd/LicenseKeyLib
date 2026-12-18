@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>AlliedBits.LicenseKeyLib.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AlliedBits.LicenseKeyLib\AlliedBits.LicenseKeyLib.csproj" />
+    <ProjectReference Include="..\..\src\AlliedBits.LicenseKeyLib.Generation\AlliedBits.LicenseKeyLib.Generation.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

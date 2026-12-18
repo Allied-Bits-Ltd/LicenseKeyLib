@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AlliedBits.LicenseKeyLib/AlliedBits.LicenseKeyLib.csproj" />
+    <Project Path="src/AlliedBits.LicenseKeyLib.Generation/AlliedBits.LicenseKeyLib.Generation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AlliedBits.LicenseKeyLib.Tests/AlliedBits.LicenseKeyLib.Tests.csproj" />
+  </Folder>
+</Solution>

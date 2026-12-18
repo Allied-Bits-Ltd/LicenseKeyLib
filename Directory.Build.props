@@ -1,0 +1,31 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Authors>Allied Bits Ltd.</Authors>
+    <Company>Allied Bits Ltd.</Company>
+    <Copyright>Copyright (c) Allied Bits Ltd.</Copyright>
+    <RepositoryUrl>https://github.com/Allied-Bits-Ltd/LicenseKeyLib</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/Allied-Bits-Ltd/LicenseKeyLib</PackageProjectUrl>
+  </PropertyGroup>
+  <!-- Strong naming. The public half of the release key is committed (build/LicenseKeyLib.public.snk), and ordinary builds
+       public-sign with it: same identity as the release, no private key needed. Release builds pass the private key pair
+       with -p:LicenseKeyLibKeyFile=... (the release build), which signs for real. See build/new-key.ps1. -->
+  <PropertyGroup>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile Condition="'$(LicenseKeyLibKeyFile)' == ''">$(MSBuildThisFileDirectory)build/LicenseKeyLib.public.snk</AssemblyOriginatorKeyFile>
+    <PublicSign Condition="'$(LicenseKeyLibKeyFile)' == ''">true</PublicSign>
+    <AssemblyOriginatorKeyFile Condition="'$(LicenseKeyLibKeyFile)' != ''">$(LicenseKeyLibKeyFile)</AssemblyOriginatorKeyFile>
+    <PublicSign Condition="'$(LicenseKeyLibKeyFile)' != ''">false</PublicSign>
+  </PropertyGroup>
+  <Import Project="build/LicenseKeyLib.publickey.props" />
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+</Project>
