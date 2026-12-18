@@ -1,0 +1,9 @@
+# Patterns (extended regular expressions, case-insensitive) that must never appear in the public tree:
+# in file contents, file names or commit messages. This file is excluded from the scan.
+# Private terms go into tools/public-denylist.local.txt (untracked, git-ignored); it is read in addition.
+[A-Za-z]:[\\/](Projects|Temp|Users)
+superpowers
+\.claude/
+CLAUDE(\.local)?\.md
+graphify-out
+-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----

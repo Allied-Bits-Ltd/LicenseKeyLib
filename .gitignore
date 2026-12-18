@@ -10,3 +10,6 @@ build/*.snk
 *.pfx
 *.p12
 *.key
+
+# Private additions to the leak-check denylist
+tools/public-denylist.local.txt
