@@ -16,10 +16,12 @@ done | grep -v '^$' > "$PATTERNS"
 
 if [ "${1:-}" = "--message" ]; then
   [ -f "${2:-}" ] || { echo "usage: $0 --message <file>" >&2; exit 2; }
-  if grep -v '^#' "$2" | grep -n -i -E -f "$PATTERNS"; then
+  grep -v '^#' "$2" | grep -n -i -E -f "$PATTERNS"; rc=${PIPESTATUS[1]}
+  if [ $rc -eq 0 ]; then
     echo "check-public: the commit message contains private references (above)." >&2
     exit 1
   fi
+  [ $rc -eq 1 ] || { echo "check-public: grep failed (exit $rc)." >&2; exit 2; }
   exit 0
 fi
 
@@ -37,18 +39,24 @@ SKIP=(-- . ':(exclude)tools/public-denylist.txt' ':(exclude)tools/public-denylis
 KEYFILES='\.(pfx|p12|key|snk)$'
 ALLOWED='build/LicenseKeyLib.public.snk'
 
+# Exit 2 when a scan fails for any reason other than "no matches" (git grep and grep exit 1 then).
+fail() { echo "check-public: $1 failed (exit $2)." >&2; exit 2; }
 if [ "$MODE" = staged ]; then
-  hits="$(git grep --cached -n -I -i -E -f "$PATTERNS" "${SKIP[@]}" 2>/dev/null)"
-  files="$(git diff --cached --name-only --diff-filter=ACR)"
+  hits="$(git grep --cached -n -I -i -E -f "$PATTERNS" "${SKIP[@]}")"; rc=$?
+  [ $rc -le 1 ] || fail "git grep" $rc
+  files="$(git diff --cached --name-only --diff-filter=ACR)" || fail "git diff" $?
 elif [ "$MODE" = commit ]; then
-  hits="$(git grep -n -I -i -E -f "$PATTERNS" "$COMMIT" "${SKIP[@]}" 2>/dev/null)"
-  files="$(git ls-tree -r --name-only "$COMMIT")"
+  git rev-parse --verify --quiet "$COMMIT^{commit}" >/dev/null || { echo "check-public: unknown commit '$COMMIT'." >&2; exit 2; }
+  hits="$(git grep -n -I -i -E -f "$PATTERNS" "$COMMIT" "${SKIP[@]}")"; rc=$?
+  [ $rc -le 1 ] || fail "git grep" $rc
+  files="$(git ls-tree -r --name-only "$COMMIT")" || fail "git ls-tree" $?
 else
-  hits="$(git grep -n -I -i -E -f "$PATTERNS" "${SKIP[@]}" 2>/dev/null)"
-  files="$(git ls-files)"
+  hits="$(git grep -n -I -i -E -f "$PATTERNS" "${SKIP[@]}")"; rc=$?
+  [ $rc -le 1 ] || fail "git grep" $rc
+  files="$(git ls-files)" || fail "git ls-files" $?
 fi
 files="$(printf '%s\n' "$files" | grep -v -x -e 'tools/public-denylist.txt' -e 'tools/public-denylist.local.txt')"
-names="$(printf '%s\n' "$files" | grep -i -E -f "$PATTERNS")"
+names="$(printf '%s\n' "$files" | grep -i -E -f "$PATTERNS")"; rc=$?; [ $rc -le 1 ] || fail "grep" $rc
 keys="$(printf '%s\n' "$files" | grep -i -E "$KEYFILES" | grep -v -x -F "$ALLOWED")"
 status=0
 if [ -n "$hits" ]; then echo "$hits"; status=1; fi
