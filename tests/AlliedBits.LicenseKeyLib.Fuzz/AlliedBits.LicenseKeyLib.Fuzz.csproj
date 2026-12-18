@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A mutation fuzzer for the validator. It is not a test project and is never run by "dotnet test". See Program.cs (help text). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <RootNamespace>AlliedBits.LicenseKeyLib.Fuzz</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AlliedBits.LicenseKeyLib\AlliedBits.LicenseKeyLib.csproj" />
+    <Compile Include="..\AlliedBits.LicenseKeyLib.Tests\Support\TestPki.cs" Link="Shared\TestPki.cs" />
+    <Compile Include="..\AlliedBits.LicenseKeyLib.Tests\Support\TestKeys.cs" Link="Shared\TestKeys.cs" />
+    <Compile Include="..\AlliedBits.LicenseKeyLib.Tests\Vectors\VectorModel.cs" Link="Shared\VectorModel.cs" />
+  </ItemGroup>
+</Project>
