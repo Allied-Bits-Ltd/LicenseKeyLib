@@ -74,6 +74,9 @@ identifiers the result carries.
 
 `SignerThumbprint` is set once the signature verified with a signer's key (from step 6 on), and `LicenseId` once the
 body parsed (from step 7 on). Before that, the key's contents are untrusted and the result says nothing about them.
+An embedded signer may be any certificate until step 7 has checked its chain, so with `ChainUntrusted` or
+`SignerNotAuthorized` the `LicenseId` (and `SignerThumbprint`) may be chosen by whoever made the key. Trust `LicenseId`
+only when the status is `Authentic`, `Revoked` or `SignerDistrusted`; otherwise use it, at most, as log text.
 
 **Referenced keys** (the signer is named by an 8-byte ID instead of embedded) select candidate signers from the policy
 by the ID. The candidates are tried in the order the policy registered them; one whose key does not fit the suite or
@@ -93,7 +96,7 @@ The complete list of statuses and detail codes is in [format.md, section 12](for
 | `IsAuthentic` | `Status == Authentic`; when true, `License` is not null (the compiler knows it). |
 | `Detail` | A short kebab-case code for a failure, such as `check-symbol-mismatch` or `missing-eku`; empty when authentic. Never key contents or secrets. |
 | `License` | The `AuthenticLicense`, or null. |
-| `LicenseId` | The licence ID once the body of a key with a valid signature was parsed (also for chain, distrust and revocation failures); otherwise null. |
+| `LicenseId` | The licence ID once the body of a key with a valid signature was parsed (also for chain, distrust and revocation failures); otherwise null. Attacker-chosen unless the status is `Authentic`, `Revoked` or `SignerDistrusted`: do not trust it otherwise. |
 | `SignerThumbprint` | SHA-256 of the signer certificate, upper-case hex, once the signature verified; otherwise null. |
 | `ToString()` | Status, detail and licence ID when known, for logs. Never licence contents. |
 
@@ -205,7 +208,9 @@ download services use it to decide whether a newer build may be installed; runni
 
 `ClockBehind` is set when L is more than one day before the licence's issue date or before the build's release date
 (one day of tolerance for time zones). The term is then evaluated at `EffectiveToday`, the later of those two dates,
-instead of L, so setting the clock back cannot extend a term. Version coverage does not depend on the clock;
+instead of L. Setting the clock back therefore cannot move the evaluated date before max(issue date, release date) − 1
+day (the one day of tolerance); within that limit it can still extend a term, for example for a build released before
+the licence expired ([threat-model.md](threat-model.md)). Version coverage does not depend on the clock;
 `IsUpdateEligible` uses L. A product that wants more (a persisted high-water mark of dates seen) adds it itself.
 
 ### CanRun

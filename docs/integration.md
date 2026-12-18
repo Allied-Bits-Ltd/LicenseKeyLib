@@ -112,7 +112,7 @@ The library proves that a key is genuine and evaluates term and versions. Everyt
 | `LicenseTypeId` | Refuse types the product does not know; map known ones to editions. |
 | `Seats` | −1 unlimited worldwide, 0 unlimited within one country, 1 or more a count; how to enforce it is the product's decision. |
 | `Features` | Enable the modules whose bits are set; ignore unknown bits. Bits only grant. |
-| `IsEvaluation` | Show "evaluation" in the UI, add watermarks, or refuse production use, as the product's terms say. |
+| `IsEvaluation` | The key says only that the licence is an evaluation licence. It is informational: the library enforces nothing, and what it means for the product is the product's decision. |
 | `CustomData` | Parse the product's own layout (start it with a layout-version byte), and enforce it. |
 | `OrderInformation`, `LicenseeName` | Display them (the About window, support information). |
 

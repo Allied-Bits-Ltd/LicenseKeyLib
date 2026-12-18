@@ -43,6 +43,13 @@ public sealed class LicenseValidationResult
     /// Gets the licence ID once the body of a key with a valid signature was parsed (also for chain, distrust and
     /// revocation failures); otherwise <see langword="null"/>.
     /// </summary>
+    /// <remarks>
+    /// The body of a key signed by an untrusted embedded certificate is parsed too (by the same strict parser) before
+    /// its chain is checked, so the value may be chosen by whoever made the key. It identifies a licence issued under a
+    /// pinned root only when <see cref="Status"/> is <see cref="LicenseValidationStatus.Authentic"/>,
+    /// <see cref="LicenseValidationStatus.Revoked"/> or <see cref="LicenseValidationStatus.SignerDistrusted"/>;
+    /// products must not trust it otherwise.
+    /// </remarks>
     public ulong? LicenseId { get; }
 
     /// <summary>

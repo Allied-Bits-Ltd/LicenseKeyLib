@@ -370,7 +370,11 @@ checked. The validator processes a key in this order and stops at the first fail
      `SignatureInvalid`; if every candidate that fits the suite needs a longer signature than the bytes after the
      signer section hold, so that no signature could be checked: `Malformed` `truncated`.
 5. **Body.** Parse the body strictly (sections 6 and 7): `Malformed` or `UnsupportedCriticalField`. The body is only
-   parsed once the signature verified, so the contents of a forged key are never interpreted. Precedence: the body is
+   parsed once the signature verified. In embedded mode that proves only that the key was signed with the key of its
+   own embedded certificate, which anyone can make, so the body of a key signed by an untrusted embedded certificate
+   is parsed too, by the same strict parser, before the chain is checked. Its contents are never exposed as licence
+   data; a licence ID that a validator reports with a refusal is attacker-chosen unless the status is `Revoked` or
+   `SignerDistrusted` (the signer then chained to a pinned root) and MUST NOT be trusted otherwise. Precedence: the body is
    read in wire order, and every problem found while reading is reported as it is met: varint and length errors,
    truncation, the licence flags, the ranges of the core fields, the text rules, field number range and order, wrong
    wire types, unknown critical fields, the date range, and values that do not fit 0 … 2³¹−1. Only after the whole
