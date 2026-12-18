@@ -11,14 +11,24 @@ internal static class VarInt
     private const int MaxBytes = 10;
 
     /// <summary>Reads a varint at <paramref name="pos"/>. On failure <paramref name="pos"/> is unspecified.</summary>
-    public static bool TryRead(ReadOnlySpan<byte> s, ref int pos, out ulong value)
+    public static bool TryRead(ReadOnlySpan<byte> s, ref int pos, out ulong value) =>
+        TryRead(s, ref pos, out value, out _);
+
+    /// <summary>
+    /// Reads a varint at <paramref name="pos"/> and, on failure, tells whether the input ended too early
+    /// (<paramref name="truncated"/> is <see langword="true"/>) or the encoding is invalid (overlong, non-shortest or overflowing).
+    /// On failure <paramref name="pos"/> is unspecified.
+    /// </summary>
+    public static bool TryRead(ReadOnlySpan<byte> s, ref int pos, out ulong value, out bool truncated)
     {
         value = 0;
+        truncated = false;
         var p = pos;
         for (var i = 0; i < MaxBytes; i++)
         {
             if ((uint)p >= (uint)s.Length)
             {
+                truncated = true;
                 return false;
             }
 

@@ -11,6 +11,20 @@ public class PrimitivesTests
     private static byte[] Hex(string hex) => Convert.FromHexString(hex);
 
     [Theory]
+    [InlineData("", true)]
+    [InlineData("80", true)]
+    [InlineData("FFFF", true)]
+    [InlineData("8000", false)]
+    [InlineData("FFFFFFFFFFFFFFFFFF02", false)]
+    [InlineData("80808080808080808080", false)]
+    public void VarInt_reports_whether_a_failure_is_a_truncation(string hex, bool truncated)
+    {
+        var pos = 0;
+        Assert.False(VarInt.TryRead(Hex(hex), ref pos, out _, out var reportedTruncated));
+        Assert.Equal(truncated, reportedTruncated);
+    }
+
+    [Theory]
     [InlineData(0UL, "00")]
     [InlineData(127UL, "7F")]
     [InlineData(128UL, "8001")]
