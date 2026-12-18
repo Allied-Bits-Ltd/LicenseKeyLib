@@ -81,3 +81,16 @@ static AlliedBits.LicenseKeyLib.LicenseData.operator !=(AlliedBits.LicenseKeyLib
 static AlliedBits.LicenseKeyLib.LicenseData.operator ==(AlliedBits.LicenseKeyLib.LicenseData? left, AlliedBits.LicenseKeyLib.LicenseData? right) -> bool
 static AlliedBits.LicenseKeyLib.LicenseExtension.operator !=(AlliedBits.LicenseKeyLib.LicenseExtension? left, AlliedBits.LicenseKeyLib.LicenseExtension? right) -> bool
 static AlliedBits.LicenseKeyLib.LicenseExtension.operator ==(AlliedBits.LicenseKeyLib.LicenseExtension? left, AlliedBits.LicenseKeyLib.LicenseExtension? right) -> bool
+AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.EcdsaP256Sha256 = 1 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.EcdsaP384Sha384 = 2 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.EcdsaP521Sha512 = 3 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.RsaPssSha256 = 4 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.RsaPssSha384 = 5 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.RsaPkcs1Sha256 = 6 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.SignerMode.Embedded = 0 -> AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.SignerMode.Referenced = 1 -> AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.SignatureSuites
+static AlliedBits.LicenseKeyLib.SignatureSuites.DefaultFor(System.Security.Cryptography.X509Certificates.X509Certificate2! certificate) -> AlliedBits.LicenseKeyLib.SignatureSuite?
+static AlliedBits.LicenseKeyLib.SignatureSuites.IsCompatible(AlliedBits.LicenseKeyLib.SignatureSuite suite, System.Security.Cryptography.X509Certificates.X509Certificate2! certificate, out string? reason) -> bool
