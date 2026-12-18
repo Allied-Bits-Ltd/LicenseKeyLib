@@ -284,7 +284,7 @@ public class TestVectorWriter
                 Finish("distrusted-with-cutoff", pki, key, LicenseValidationStatus.SignerDistrusted, null, v => v.Distrusted.Add(Distrust(pki, "2026-12-01", [])));
             }
 
-            // Re-signed bodies that reach the body parser: a byte after the last field, and a reserved licence-flag bit.
+            // Re-signed bodies that reach the body parser: a byte after the last field, and the reserved licence-flag bit 63.
             using (var pki = TestPki.Create())
             {
                 var key = LicenseKeyText.Encode(TestKeys.SignBody(pki, BodyOf(Basic(37), [0x00])));
@@ -294,8 +294,11 @@ public class TestVectorWriter
             using (var pki = TestPki.Create())
             {
                 var body = BodyOf(Basic(38), []);
-                body[0] = 0x02; // licence flags: only bit 0 (evaluation) is defined
-                var key = LicenseKeyText.Encode(TestKeys.SignBody(pki, body));
+                Assert.Equal(0x00, body[0]); // licence flags: no bit set, one byte
+
+                // Bit 63 is reserved and never assigned (format section 10), so this key stays refused by every version.
+                byte[] bit63 = [0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01];
+                var key = LicenseKeyText.Encode(TestKeys.SignBody(pki, [.. bit63, .. body.AsSpan(1)]));
                 Finish("reserved-licence-flag", pki, key, LicenseValidationStatus.UnsupportedCriticalField, null, null);
             }
         }

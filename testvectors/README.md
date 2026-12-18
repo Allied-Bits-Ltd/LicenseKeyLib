@@ -43,8 +43,8 @@ validate with library versions released years from now; these files are the proo
 
 - Every key was issued on 2026-12-15.
 - Evaluations use the `today` of their context (12:00 UTC, local zone UTC).
-- Field numbers 1000-1023 and format version `FF` are reserved and never assigned, so the vectors that use them as
-  "unknown" stay unknown forever.
+- Field numbers 1000-1023, licence-flag bit 63 and format version `FF` are reserved and never assigned, so the
+  vectors that use them as "unknown" stay unknown forever.
 - The validity of certificates is checked at the issue date, so the keys keep validating after the test certificates
   expire.
 

@@ -188,7 +188,7 @@ The body starts with these fields, always present, in this order:
 
 | # | Field | Encoding | Range and rules |
 |---|---|---|---|
-| 1 | licence flags | varint | Bit 0 = evaluation licence. Any other bit set: `UnsupportedCriticalField` (a later version may define new flags that restrict). |
+| 1 | licence flags | varint | Bit 0 = evaluation licence. Any other bit set: `UnsupportedCriticalField` (a later version may define new flags that restrict). Bit 63 is reserved: it will never be assigned and a key with it set is always refused. |
 | 2 | product ID | varint | 1 … 2³¹−1 |
 | 3 | licence type ID | varint | 1 … 2³¹−1 |
 | 4 | licence ID | varint | 1 … 2⁶⁴−1 |
@@ -337,7 +337,8 @@ than in proportion to the input.
 | format version `FF` | Reserved; will never be assigned. Usable as a guaranteed-unknown version in tests. |
 | field numbers 1000–1023 | Reserved for private and test use; will never be assigned by the format. A private field in this range is still subject to the critical-flag rules: a validator that does not know it refuses it when critical and keeps it when not. |
 | field numbers 9–999 | Unassigned; future versions of this document may assign them. |
-| licence flag bits 1–63 | Unassigned; a key with any of them set is refused by this version. |
+| licence flag bits 1–62 | Unassigned; a key with any of them set is refused by this version. |
+| licence flag bit 63 | Reserved; will never be assigned. A key with it set is always refused (`UnsupportedCriticalField` `license-flags`), by every version. Usable as a guaranteed-unknown flag in tests. |
 | suite IDs 0 and 7–255 | Unassigned. |
 | envelope flag bits 2–7 | Must be 0. |
 

@@ -153,7 +153,7 @@ Fixed core, in this order:
 
 | Field | Encoding | Range |
 |---|---|---|
-| licence flags | varint | bit 0 = evaluation. Any other bit set: `UnsupportedCriticalField`. |
+| licence flags | varint | bit 0 = evaluation. Any other bit set: `UnsupportedCriticalField`. Bit 63 is reserved, never assigned and always refused. |
 | product ID | varint | 1 … 2³¹−1 |
 | licence type ID | varint | 1 … 2³¹−1 |
 | licence ID | varint | 1 … 2⁶⁴−1 |

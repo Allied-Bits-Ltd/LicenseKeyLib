@@ -18,16 +18,16 @@
       "text": "ABKEYS01V"
     },
     {
-      "hex": "1f",
-      "text": "3WD"
+      "hex": "c6",
+      "text": "RRF"
     },
     {
-      "hex": "724757caf144cf",
-      "text": "E93NFJQH8K7G3"
+      "hex": "45dd97047a13e4",
+      "text": "8QESE13T2FJ00"
     },
     {
-      "hex": "062b86205afc1d6774bbfbdb540488b835ad566cd8a1990e11e9a90b1d6aa9d965d67dd27c9e23b6",
-      "text": "0RNRC82TZGEPEX5VZFDN8148Q0TTTNKCV2GSJ3GHX6MGP7BAN7CPBNKXT9Y9W8XPC"
+      "hex": "876a3815226bb53970b87418333602763a2a73f5c71d105fd9569670683a8e194eac9c77baf2637c",
+      "text": "GXN3G592DETKJW5REGC36DG2ERX2MWZNRWEH0QYSATB70T1THRCMXB4WEYXF4RVWE"
     }
   ],
   "base32Text": [
@@ -841,7 +841,7 @@
       "referencedSigners": [],
       "distrusted": [
         {
-          "spkiSha256": "94eda04718f8a0048b93d28325666f874b7176e8ec9871635ad61c290e79d033",
+          "spkiSha256": "6f486c4a9344600ad0b5ff546c61a4dab7a388e791e65592b6a32fad9108b8c2",
           "cutoff": "2026-12-20",
           "allowedLicenseIds": []
         }
@@ -881,7 +881,7 @@
       "referencedSigners": [],
       "distrusted": [
         {
-          "spkiSha256": "189755b09e55e9cc1169b76f9e3b8a606976d9b2eb724ab464e9b3c410b3b4b0",
+          "spkiSha256": "ec6c50bac2b97281bc3f62c0ad53856a7a65d89ba2af804ccb9c7b0b63f8ac5a",
           "cutoff": "2026-12-01",
           "allowedLicenseIds": [
             23
@@ -1066,7 +1066,7 @@
       "referencedSigners": [],
       "distrusted": [
         {
-          "spkiSha256": "19f37050d80066e0552bb49031ad2082a3922867e0909fe17bff64c3571be71d",
+          "spkiSha256": "a19396ab56b7e19d60fc8094a398fa09465ffaac5f43f382fac10fb8305a46fd",
           "cutoff": "2026-12-01",
           "allowedLicenseIds": []
         }

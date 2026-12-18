@@ -147,6 +147,8 @@ public class BodyCodecTests
     [InlineData("02")]
     [InlineData("03")]
     [InlineData("FFFFFFFFFFFFFFFFFF01")]
+    [InlineData("80808080808080808001")] // bit 63 alone: reserved, never assigned
+    [InlineData("81808080808080808001")] // bit 63 with the evaluation bit
     public void Unknown_licence_flag_bit_is_unsupported(string flags)
     {
         var body = Hex(flags + " 01 01 2A " + DateHex(Issue) + " 0A 00 " + NameHex);
