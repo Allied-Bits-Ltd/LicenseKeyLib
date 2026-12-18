@@ -6,4 +6,4 @@ superpowers
 \.claude/
 CLAUDE(\.local)?\.md
 graphify-out
------BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----
+-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----

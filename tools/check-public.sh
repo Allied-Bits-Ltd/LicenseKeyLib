@@ -6,13 +6,16 @@
 #   check-public.sh --message <file>            scan a commit message
 # Also blocks file names *.pfx, *.p12, *.key and *.snk, except build/LicenseKeyLib.public.snk.
 # Reads tools/public-denylist.local.txt too, when present (untracked, private terms).
-# Exit 0 when clean, 1 when something matched, 2 on usage errors.
+# Exit 0 when clean, 1 when something matched, 2 on usage errors and when the denylist is missing or empty.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PATTERNS="$(mktemp)"; trap 'rm -f "$PATTERNS"' EXIT
+# Fail closed: without the tracked denylist, or with no pattern in it, the scan would prove nothing.
+[ -f "$HERE/public-denylist.txt" ] || { echo "check-public: $HERE/public-denylist.txt is missing." >&2; exit 2; }
 for list in "$HERE/public-denylist.txt" "$HERE/public-denylist.local.txt"; do
   [ -f "$list" ] && { grep -v -E '^[[:space:]]*(#|$)' "$list" | tr -d '\r'; echo; }
 done | grep -v '^$' > "$PATTERNS"
+[ -s "$PATTERNS" ] || { echo "check-public: the denylist has no patterns." >&2; exit 2; }
 
 if [ "${1:-}" = "--message" ]; then
   [ -f "${2:-}" ] || { echo "usage: $0 --message <file>" >&2; exit 2; }
@@ -41,19 +44,22 @@ ALLOWED='build/LicenseKeyLib.public.snk'
 
 # Exit 2 when a scan fails for any reason other than "no matches" (git grep and grep exit 1 then).
 fail() { echo "check-public: $1 failed (exit $2)." >&2; exit 2; }
+# File names are listed NUL-separated and unquoted: by default git quotes names with non-ASCII or special characters
+# ("\303\244.pfx"), and a quoted name would slip past the patterns anchored at the end of the name.
+names_of() { git -c core.quotepath=off "$@" -z | tr '\0' '\n'; return "${PIPESTATUS[0]}"; }
 if [ "$MODE" = staged ]; then
-  hits="$(git grep --cached -n -I -i -E -f "$PATTERNS" "${SKIP[@]}")"; rc=$?
+  hits="$(git -c core.quotepath=off grep --cached -n -I -i -E -f "$PATTERNS" "${SKIP[@]}")"; rc=$?
   [ $rc -le 1 ] || fail "git grep" $rc
-  files="$(git diff --cached --name-only --diff-filter=ACR)" || fail "git diff" $?
+  files="$(names_of diff --cached --name-only --diff-filter=ACR)" || fail "git diff" $?
 elif [ "$MODE" = commit ]; then
   git rev-parse --verify --quiet "$COMMIT^{commit}" >/dev/null || { echo "check-public: unknown commit '$COMMIT'." >&2; exit 2; }
-  hits="$(git grep -n -I -i -E -f "$PATTERNS" "$COMMIT" "${SKIP[@]}")"; rc=$?
+  hits="$(git -c core.quotepath=off grep -n -I -i -E -f "$PATTERNS" "$COMMIT" "${SKIP[@]}")"; rc=$?
   [ $rc -le 1 ] || fail "git grep" $rc
-  files="$(git ls-tree -r --name-only "$COMMIT")" || fail "git ls-tree" $?
+  files="$(names_of ls-tree -r --name-only "$COMMIT")" || fail "git ls-tree" $?
 else
-  hits="$(git grep -n -I -i -E -f "$PATTERNS" "${SKIP[@]}")"; rc=$?
+  hits="$(git -c core.quotepath=off grep -n -I -i -E -f "$PATTERNS" "${SKIP[@]}")"; rc=$?
   [ $rc -le 1 ] || fail "git grep" $rc
-  files="$(git ls-files)" || fail "git ls-files" $?
+  files="$(names_of ls-files)" || fail "git ls-files" $?
 fi
 files="$(printf '%s\n' "$files" | grep -v -x -e 'tools/public-denylist.txt' -e 'tools/public-denylist.local.txt')"
 names="$(printf '%s\n' "$files" | grep -i -E -f "$PATTERNS")"; rc=$?; [ $rc -le 1 ] || fail "grep" $rc
