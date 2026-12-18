@@ -29,7 +29,8 @@ generator and in the checker (`--eku`). Do not sign certificates with RSA-PSS: m
   ```
 
   In PowerShell: `$env:ROOT_PASS = Read-Host -MaskInput 'Root key password'`. Use three different strong passwords;
-  in the examples below the values are always the `<password>` placeholder you typed there.
+  the examples below never contain a password: they read each one from the environment variable set here, and
+  `<password>` stands for whatever you typed.
 - Keep `root.key` offline (an encrypted volume or a hardware token on a machine that is not connected), and bring it out
   only to issue or renew a signer. The issuing tool needs only the PFX.
 - Never commit keys, PFX files or passwords, and never put them in a product. A product contains only `root.cer` or
@@ -108,6 +109,12 @@ openssl req -new -key signer.key -passin env:SIGNER_PASS -sha256 -config signer.
 openssl x509 -req -in signer.csr -CA root.crt -CAkey root.key -passin env:ROOT_PASS -CAcreateserial \
     -sha384 -days 1826 -extfile signer-ext.cnf -extensions v3_signer -out signer.crt
 ```
+
+> **Validity start.** `openssl x509 -req` sets notBefore to the current UTC time, while the generator checks the signer
+> against the local issue date with no tolerance. West of UTC, a freshly issued signer can therefore be refused until the
+> next local day. Either wait a day, or back-date the certificate: with OpenSSL 3.4 or later add `-not_before` to the
+> command above (for example `-not_before 20261217000000Z`, a day before today), or issue with `openssl ca -startdate
+> <YYMMDDHHMMSSZ>` and a CA configuration.
 
 `openssl x509 -in signer.crt -noout -text` shows the result; check the extensions and that the signature algorithm is
 `ecdsa-with-SHA384`.

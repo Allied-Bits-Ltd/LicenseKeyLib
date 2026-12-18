@@ -14,7 +14,9 @@ const string Usage = """
                       [--product <id> --major <n> --release <yyyy-mm-dd>]
                       [--signer <signer.cer> [--ca <ca.cer>...]]
 
-    --root     a root certificate (DER or PEM) to pin; repeat for more roots
+    --root     a root certificate (DER or PEM) to pin; repeat for more roots. Loading it from a file is a sample
+               convenience: a real product compiles the root in (AddRoot or AddRootPem with a constant) and never loads
+               it from a file that an operator or attacker could replace.
     --signer   the signer certificate, only for keys made with --referenced; --ca adds its CA certificates
     The evaluation needs all of --product, --major and --release.
     Exit codes: 0 Authentic, 1 anything else, 2 bad arguments.
@@ -106,7 +108,7 @@ try
 
     validator = new LicenseKeyValidator(builder.Build());
 }
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException)
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or CryptographicException)
 {
     Console.Error.WriteLine($"Cannot set up the trust policy: {ex.Message}");
     return 1;

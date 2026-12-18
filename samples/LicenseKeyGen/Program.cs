@@ -18,7 +18,7 @@ const string Usage = """
                     [--grouped] [--referenced] [--self-check-root <root.cer>] [--force]
 
     The PFX password is read from the environment variable named by --password-env, or typed without echo.
-    It is never accepted as an argument. --out refuses to overwrite a file unless --force is given.
+    It is never accepted as an argument. --out refuses to overwrite a file unless --force is given. --out may not be --in or --pfx.
     Exit codes: 0 key written, 1 failure, 2 bad arguments.
     """;
 
@@ -46,9 +46,9 @@ for (var i = 0; i < args.Length; i++)
     else
     {
         // Includes --password and anything else unknown: a password is never taken from the command line.
-        return BadArguments(arg == "--password" || arg == "-p"
+        return BadArguments(arg.StartsWith("--password", StringComparison.Ordinal) || arg.StartsWith("-p", StringComparison.Ordinal)
             ? "The password is never taken from an argument; use --password-env <VAR> or the prompt."
-            : $"Unknown, repeated or incomplete option: {arg}");
+            : $"Unknown, repeated or incomplete option: {OptionName(arg)}");
     }
 }
 
@@ -78,6 +78,14 @@ if (usePfx && values.ContainsKey("--thumbprint"))
 }
 
 var outPath = values["--out"];
+var fullOut = Path.GetFullPath(outPath);
+if (fullOut == Path.GetFullPath(values["--in"])
+    || (values.TryGetValue("--pfx", out var pfxPath) && fullOut == Path.GetFullPath(pfxPath)))
+{
+    Console.Error.WriteLine("--out must not be the same file as --in or --pfx.");
+    return 1;
+}
+
 if (File.Exists(outPath) && !flags.Contains("--force"))
 {
     Console.Error.WriteLine("The output file exists; use --force to overwrite it.");
@@ -162,7 +170,12 @@ using (signer)
 
         var binary = generator.GenerateBinary(data);
         var text = LicenseKeyText.Encode(binary, flags.Contains("--grouped") ? LicenseKeyTextFormat.Grouped : null);
-        File.WriteAllText(outPath, text + Environment.NewLine, new UTF8Encoding(false));
+        using (var stream = new FileStream(outPath, flags.Contains("--force") ? FileMode.Create : FileMode.CreateNew, FileAccess.Write))
+        using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+        {
+            writer.Write(text + Environment.NewLine);
+        }
+
         Console.WriteLine($"Written: {outPath}");
         Console.WriteLine($"Key size: {binary.Length} bytes, {text.Length} characters");
         Console.WriteLine($"Licence ID: {data.LicenseId}");
@@ -174,6 +187,12 @@ using (signer)
         Console.Error.WriteLine($"Cannot generate the key: {ex.Message}");
         return 1;
     }
+}
+
+static string OptionName(string arg)
+{
+    var equals = arg.IndexOf('=', StringComparison.Ordinal);
+    return equals < 0 ? arg : arg[..equals];
 }
 
 static int BadArguments(string message)

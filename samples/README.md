@@ -46,6 +46,10 @@ dotnet run --project samples/LicenseKeyCheck -- \
     --key key.txt --product 1 --major 2 --release 2026-12-18
 ```
 
+> Loading the root from a file is a convenience of this sample. A real product compiles the root in (`AddRoot` or
+> `AddRootPem` with a constant) and never loads it from a file that an operator or an attacker could replace
+> (design section 7.1).
+
 The exit code is 0 for an authentic key and 1 for anything else. Without `--product`, `--major` and `--release` the
 tool only validates; with them it also evaluates the licence for that product, version and release date.
 
