@@ -32,12 +32,15 @@ var roots = new List<string>();
 var cas = new List<string>();
 var values = new Dictionary<string, string>(StringComparer.Ordinal);
 string[] valueOptions = ["--eku", "--key", "--product", "--major", "--release", "--signer"];
+string[] knownOptions = ["--root", "--ca", .. valueOptions];
 for (var i = 0; i < args.Length; i++)
 {
     var arg = args[i];
     if (i + 1 >= args.Length)
     {
-        return BadArguments($"Incomplete or unknown option: {arg}");
+        return BadArguments(knownOptions.Contains(arg)
+            ? $"{arg} needs a value."
+            : $"Unknown or unexpected argument at position {i + 1}.");
     }
 
     if (arg == "--root")
@@ -54,7 +57,9 @@ for (var i = 0; i < args.Length; i++)
     }
     else
     {
-        return BadArguments($"Unknown or repeated option: {arg}");
+        return BadArguments(knownOptions.Contains(arg)
+            ? $"{arg} is given more than once."
+            : $"Unknown or unexpected argument at position {i + 1}.");
     }
 }
 
@@ -110,7 +115,7 @@ try
 }
 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or CryptographicException)
 {
-    Console.Error.WriteLine($"Cannot set up the trust policy: {ex.Message}");
+    Console.Error.WriteLine($"Cannot set up the trust policy ({ex.GetType().Name}).");
     return 1;
 }
 
@@ -121,7 +126,7 @@ try
 }
 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 {
-    Console.Error.WriteLine($"Cannot read the key file: {ex.Message}");
+    Console.Error.WriteLine($"Cannot read the key file ({ex.GetType().Name}).");
     return 1;
 }
 

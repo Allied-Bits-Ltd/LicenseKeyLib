@@ -99,7 +99,7 @@ try
 }
 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException or ArgumentException)
 {
-    Console.Error.WriteLine($"Cannot read the licence description: {ex.Message}");
+    Console.Error.WriteLine($"Cannot read the licence description ({ex.GetType().Name}).");
     return 1;
 }
 
@@ -115,7 +115,7 @@ if (values.TryGetValue("--self-check-root", out var rootPath))
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException)
     {
-        Console.Error.WriteLine($"Cannot use the self-check root: {ex.Message}");
+        Console.Error.WriteLine($"Cannot use the self-check root ({ex.GetType().Name}).");
         return 1;
     }
 }
@@ -184,15 +184,16 @@ using (signer)
     catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
     {
         // The library's messages are short detail codes and never carry secret data.
-        Console.Error.WriteLine($"Cannot generate the key: {ex.Message}");
+        Console.Error.WriteLine(ex is ArgumentException or InvalidOperationException
+            ? $"Cannot generate the key: {ex.Message}"
+            : $"Cannot write the key ({ex.GetType().Name}).");
         return 1;
     }
 }
 
 static string DescribeBadArgument(string arg, int position, bool knownValueOption)
 {
-    // The text of an unexpected argument is never echoed: it could be a password. Only known option names and the part
-    // of an option before "=" are shown.
+    // The text of an unexpected argument is never echoed: it could be a password. Only known option names are shown.
     if (arg == "--password-env")
     {
         return "--password-env needs a variable name, once.";
@@ -208,13 +209,7 @@ static string DescribeBadArgument(string arg, int position, bool knownValueOptio
         return $"{arg} needs a value, once.";
     }
 
-    if (arg.StartsWith('-'))
-    {
-        var equals = arg.IndexOf('=', StringComparison.Ordinal);
-        return $"Unknown option: {(equals < 0 ? arg : arg[..equals])}";
-    }
-
-    return $"Unexpected argument at position {position}.";
+    return $"Unknown or unexpected argument at position {position}.";
 }
 
 static int BadArguments(string message)
@@ -232,7 +227,7 @@ static string? ReadPassword(Dictionary<string, string> values)
         var fromEnvironment = Environment.GetEnvironmentVariable(variable);
         if (string.IsNullOrEmpty(fromEnvironment))
         {
-            Console.Error.WriteLine($"The environment variable {variable} is not set or empty.");
+            Console.Error.WriteLine($"The environment variable named by --password-env is not set or empty.");
             return null;
         }
 
