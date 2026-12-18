@@ -16,8 +16,7 @@ dotnet test --solution AlliedBits.LicenseKeyLib.slnx
 
 Ordinary builds public-sign with the committed public strong-name key. Release builds pass the private key pair with
 `-p:LicenseKeyLibKeyFile=<path>`; the key is created once by `build/new-key.ps1` (default location
-`~/.lockfob/LicenseKeyLib.release.snk`, kept outside the repository) and the release builds are expected to read its path from the
-`LICENSEKEYLIB_RELEASE_KEY` environment variable by the release tooling.
+`~/.lockfob/LicenseKeyLib.release.snk`, kept outside the repository, or the path in `LICENSEKEYLIB_RELEASE_KEY`).
 
 ## Licence
 

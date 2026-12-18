@@ -357,7 +357,7 @@ Typical Allied Bits key (embedded P-256 signer, P-384 root): about 650 bytes, ab
   `TreatWarningsAsErrors`, nullable, deterministic builds, SourceLink, strong naming with a committed public key
   (the private key stays with Allied Bits), XML docs for all public APIs.
 - Tests: xUnit v3 on Microsoft.Testing.Platform; a property-based testing library in tests only.
-- Leak-check git hooks (no private material or AI-tooling files in the public tree).
+- Leak-check git hooks (no private material or local tool files in the public tree).
 - Docs: README, architecture, format specification (normative), cryptographic design, trust model, threat model,
   generation and validation guides, certificate stores and PFX, OpenSSL PKI guide, rotation and compromise procedures,
   integration examples, identifier registry, build and test.

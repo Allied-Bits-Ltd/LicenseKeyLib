@@ -7,11 +7,11 @@
   Writes the private key pair to -PrivateKeyPath, which must be outside the repository (it is never committed), and
   the committed public half to build/LicenseKeyLib.public.snk (sn -p format) and build/LicenseKeyLib.publickey.props (defines
   LicenseKeyLibPublicKey for the InternalsVisibleTo entries). Ordinary builds public-sign with the public half; only release
-  builds (the release build) sign with the private key. Back the private key up offline: a lost key means a new
+  builds, which pass it with -p:LicenseKeyLibKeyFile=<path>, sign with it. Back the private key up offline: a lost key means a new
   assembly identity. Never prints key material, only the public key token.
 
 .PARAMETER PrivateKeyPath
-  Where to write the private key pair (.snk). Must not exist and must be outside the repository. Example: ~/.lockfob/LicenseKeyLib.release.snk; release builds read the location from the LICENSEKEYLIB_RELEASE_KEY environment variable.
+  Where to write the private key pair (.snk). Must not exist and must be outside the repository. Example: ~/.lockfob/LicenseKeyLib.release.snk; the path can also be kept in the LICENSEKEYLIB_RELEASE_KEY environment variable.
 
 .PARAMETER Force
   Replace an existing committed public key. Every released LicenseKeyLib version keeps the old identity; only do this

@@ -16,7 +16,7 @@
   </PropertyGroup>
   <!-- Strong naming. The public half of the release key is committed (build/LicenseKeyLib.public.snk), and ordinary builds
        public-sign with it: same identity as the release, no private key needed. Release builds pass the private key pair
-       with -p:LicenseKeyLibKeyFile=... (the release build), which signs for real. See build/new-key.ps1. -->
+       with -p:LicenseKeyLibKeyFile=<path>, which signs for real. See build/new-key.ps1. -->
   <PropertyGroup>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile Condition="'$(LicenseKeyLibKeyFile)' == ''">$(MSBuildThisFileDirectory)build/LicenseKeyLib.public.snk</AssemblyOriginatorKeyFile>

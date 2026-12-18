@@ -1,4 +1,4 @@
-# Strong-name key helpers, dot-sourced by new-key.ps1 and release.ps1. Never prints key material.
+# Strong-name key helpers, dot-sourced by new-key.ps1. Never prints key material.
 # Formats: a key pair (.snk) is a CryptoAPI PRIVATEKEYBLOB; a public key file (sn -p format) is the strong-name public key:
 # SigAlgId (CALG_RSA_SIGN) + HashAlgId (CALG_SHA1) + blob length + PUBLICKEYBLOB.
 

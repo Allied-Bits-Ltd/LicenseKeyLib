@@ -17,6 +17,8 @@ trim_trailing_whitespace = false
 end_of_line = crlf
 file_header_template = Copyright (c) Allied Bits Ltd.\nLicensed under the Apache License, Version 2.0. See LICENSE in the project root.
 dotnet_diagnostic.IDE0073.severity = warning
+# Folders only organize files; namespaces follow the assembly (AlliedBits.LicenseKeyLib, .Generation).
+dotnet_diagnostic.IDE0130.severity = none
 
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_using_directive_placement = outside_namespace:warning
@@ -39,7 +41,3 @@ dotnet_naming_style.underscore_camel.capitalization = camel_case
 
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
-
-# Folders only organize files; namespaces follow the assembly (AlliedBits.LicenseKeyLib, .Generation).
-[*.cs]
-dotnet_diagnostic.IDE0130.severity = none
