@@ -114,11 +114,21 @@ public class LicenseKeyTextTests
         Assert.Equal($"{plain[..6]}\n{plain[6..12]}\n{plain[12..]}",
             LicenseKeyText.Encode(data, new LicenseKeyTextFormat { LineWidth = 6 }));
 
-        // exactly 5 symbols: no trailing separators; the exact multiple does not add a trailing newline
-        Assert.Equal("000", LicenseKeyText.Encode(new byte[1], LicenseKeyTextFormat.Grouped));
-        string ten = LicenseKeyText.Encode(new byte[6], new LicenseKeyTextFormat { LineWidth = 5 });
-        Assert.DoesNotContain("\n\n", ten);
-        Assert.False(ten.EndsWith('\n'));
+        // total symbol counts (data + check) that are multiples of 5: no trailing hyphen or newline
+        var grouped5 = new LicenseKeyTextFormat { UseGroups = true, LineWidth = 5 };
+        var plain5 = new LicenseKeyTextFormat { LineWidth = 5 };
+        string five = LicenseKeyText.Encode(SampleKey(2));
+        Assert.Equal(5, five.Length);
+        Assert.Equal(five, LicenseKeyText.Encode(SampleKey(2), LicenseKeyTextFormat.Grouped));
+        Assert.Equal(five, LicenseKeyText.Encode(SampleKey(2), grouped5));
+        Assert.Equal(five, LicenseKeyText.Encode(SampleKey(2), plain5));
+
+        string s = LicenseKeyText.Encode(SampleKey(15));
+        Assert.Equal(25, s.Length);
+        string[] parts = { s[..5], s[5..10], s[10..15], s[15..20], s[20..] };
+        Assert.Equal(string.Join("-", parts), LicenseKeyText.Encode(SampleKey(15), LicenseKeyTextFormat.Grouped));
+        Assert.Equal(string.Join("\n", parts), LicenseKeyText.Encode(SampleKey(15), grouped5));
+        Assert.Equal(string.Join("\n", parts), LicenseKeyText.Encode(SampleKey(15), plain5));
     }
 
     [Fact]
