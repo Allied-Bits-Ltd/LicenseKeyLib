@@ -347,8 +347,9 @@ than in proportion to the input.
 A validator is configured with a **trust policy**: one or more pinned root certificates, the required signer
 extended key usage (EKU) OID, the allowed suites (default 1–5), optional referenced signers with their CA
 certificates, distrusted certificates and revoked licence IDs ([trust-model.md](trust-model.md)). A pinned root MUST
-be self-issued (its encoded subject name equals its encoded issuer name) and MUST have a basic constraints extension
-with cA true; a policy refuses any other certificate as a root when it is built. Its key usage and EKU are not
+be self-issued (its encoded subject name equals its encoded issuer name), MUST have a basic constraints extension
+with cA true and MUST NOT include any extension more than once (RFC 5280 section 4.2); a policy refuses any other
+certificate as a root when it is built. Its key usage and EKU are not
 checked. The validator processes a key in this order and stops at the first failure:
 
 1. **Text.** Decode the key text (section 8.2). Failure: `Corrupted`.
@@ -388,14 +389,17 @@ checked. The validator processes a key in this order and stops at the first fail
    4. every certificate in the path, root included, was valid on the licence's issue date, with one day of
       tolerance: NotBefore − 1 day ≤ issue date ≤ NotAfter + 1 day, comparing the UTC calendar dates of NotBefore and
       NotAfter: `ChainUntrusted`;
-   5. the signer has an EKU extension that lists the required OID (anyExtendedKeyUsage does not count), has
+   5. no certificate in the path, root included, includes an extension more than once (two extensions with the same
+      OID, which RFC 5280 section 4.2 forbids): `SignerNotAuthorized`. Which instance a check would see differs between
+      implementations, so such a certificate is refused whatever the instances say;
+   6. the signer has an EKU extension that lists the required OID (anyExtendedKeyUsage does not count), has
       digitalSignature in its key usage when a key usage extension is present, and is not a CA (basic constraints
       absent or cA false): `SignerNotAuthorized`;
-   6. every CA certificate between the signer and the root has basic constraints with cA true, a path length
+   7. every CA certificate between the signer and the root has basic constraints with cA true, a path length
       constraint (when present) of at least the number of CA certificates between it and the signer, a key usage
       extension with keyCertSign, and either no EKU extension or one that lists the required OID or
       anyExtendedKeyUsage: `SignerNotAuthorized`;
-   7. the root's path length constraint, when present, is at least the number of CA certificates below it:
+   8. the root's path length constraint, when present, is at least the number of CA certificates below it:
       `SignerNotAuthorized`.
 
    Certificates are checked at the issue date, not at the current time: a licence stays valid after its signer or
@@ -404,7 +408,9 @@ checked. The validator processes a key in this order and stops at the first fail
    Note on this library: on Windows, the operating system's chain engine may additionally obtain intermediate
    certificates from the operating system's stores. That can never create trust, because the last element of the
    path must still equal a pinned root byte for byte and pass the checks above; but an entry in the Windows Disallowed
-   store may make a valid key fail with `ChainUntrusted` `no-chain` on that machine.
+   store may make a valid key fail with `ChainUntrusted` `no-chain` on that machine. A platform chain engine that
+   itself refuses a certificate with a repeated extension while building the path makes such a key fail with
+   `ChainUntrusted` `no-chain` instead of `SignerNotAuthorized` `duplicate-extension`; the key is refused either way.
 7. **Distrust and revocation.** If any certificate in the path (signer, CA or root) has a SubjectPublicKeyInfo whose
    SHA-256 is on the policy's distrust list, and the entry refuses this licence (no cut-off date, or issue date on or
    after the cut-off, and the licence ID is not on the entry's allow-list): `SignerDistrusted`. If the licence ID is
@@ -467,6 +473,7 @@ has the status `Authentic` and an empty detail.
 | | `ca-constraints` | A CA lacks CA basic constraints, or a path length constraint is exceeded. |
 | | `ca-key-usage` | A CA lacks keyCertSign. |
 | | `ca-eku` | A CA has an EKU extension without the required OID or anyExtendedKeyUsage. |
+| | `duplicate-extension` | A certificate in the path includes an extension more than once. |
 | `SignerDistrusted` | `distrusted` | A certificate in the path is distrusted for this licence. |
 | `Revoked` | `revoked` | The licence ID is revoked. |
 

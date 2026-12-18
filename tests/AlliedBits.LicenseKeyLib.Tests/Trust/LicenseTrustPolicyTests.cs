@@ -76,6 +76,26 @@ public sealed class LicenseTrustPolicyTests
         Assert.True(policy.Roots[0].Span.SequenceEqual(pki.Root.RawData));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Root_with_two_basic_constraints_is_refused(bool caFirst)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var request = new CertificateRequest("CN=Root With Two Basic Constraints", key, HashAlgorithmName.SHA384);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
+        var ca = new X509BasicConstraintsExtension(true, false, 0, true);
+        var notCa = new X509BasicConstraintsExtension(false, false, 0, true);
+        CertificateSurgery.AddDuplicate(request, caFirst ? ca : notCa, caFirst ? notCa : ca);
+        using var selfSigned = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        using var publicPart = X509CertificateLoader.LoadCertificate(selfSigned.RawData);
+        using var root = CertificateSurgery.Finish(publicPart, ca.Oid!.Value!, key, HashAlgorithmName.SHA384);
+
+        Assert.Contains("duplicate-extension", Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRoot(root)).Message);
+        Assert.Contains("duplicate-extension", Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRoot(root.RawData)).Message);
+        Assert.Contains("duplicate-extension", Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRootPem(root.ExportCertificatePem())).Message);
+    }
+
     [Fact]
     public void Pem_bytes_passed_as_der_are_refused()
     {

@@ -251,6 +251,73 @@ public sealed class ChainValidatorTests
         return Validate(signer, [intermediate], Policy(root), Today);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Signer_with_two_eku_extensions_is_refused_in_either_order(bool licenceEkuFirst)
+    {
+        var licence = new X509EnhancedKeyUsageExtension([new Oid(TestPki.Eku)], true);
+        var other = new X509EnhancedKeyUsageExtension([new Oid(CodeSigningEku)], true);
+        var error = ValidateSignerWithDuplicate(licenceEkuFirst ? licence : other, licenceEkuFirst ? other : licence);
+        AssertRefused(error, LicenseValidationStatus.SignerNotAuthorized, "duplicate-extension");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Signer_with_two_basic_constraints_is_refused_in_either_order(bool notCaFirst)
+    {
+        var notCa = new X509BasicConstraintsExtension(false, false, 0, true);
+        var ca = new X509BasicConstraintsExtension(true, false, 0, true);
+        var error = ValidateSignerWithDuplicate(notCaFirst ? notCa : ca, notCaFirst ? ca : notCa);
+        AssertRefused(error, LicenseValidationStatus.SignerNotAuthorized, "duplicate-extension");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Intermediate_with_two_basic_constraints_is_refused_in_either_order(bool caFirst)
+    {
+        using var rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        using var intermediateKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var signerKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var root = Crafted.Root(rootKey, pathLength: null, X509KeyUsageFlags.KeyCertSign, eku: null);
+        var ca = new X509BasicConstraintsExtension(true, false, 0, true);
+        var notCa = new X509BasicConstraintsExtension(false, false, 0, true);
+        var request = new CertificateRequest("CN=Crafted Intermediate", intermediateKey, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
+        CertificateSurgery.AddDuplicate(request, caFirst ? ca : notCa, caFirst ? notCa : ca);
+        using var issued = Crafted.Issue(request, root, rootKey);
+        using var intermediate = CertificateSurgery.Finish(issued, ca.Oid!.Value!, rootKey, HashAlgorithmName.SHA256);
+        using var signer = Crafted.Signer(signerKey, intermediate, intermediateKey);
+        AssertRefused(Validate(signer, [intermediate], Policy(root), Today), LicenseValidationStatus.SignerNotAuthorized, "duplicate-extension");
+    }
+
+    // A signer directly under a crafted root, with digitalSignature and the given extension twice; the licence EKU and
+    // non-CA basic constraints are added when they are not the repeated extension.
+    private static CodecError? ValidateSignerWithDuplicate(X509Extension first, X509Extension second)
+    {
+        using var rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        using var signerKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var root = Crafted.Root(rootKey, pathLength: null, X509KeyUsageFlags.KeyCertSign, eku: null);
+        var request = new CertificateRequest("CN=Crafted Signer", signerKey, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+        if (first is not X509BasicConstraintsExtension)
+        {
+            request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        }
+
+        if (first is not X509EnhancedKeyUsageExtension)
+        {
+            request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(TestPki.Eku)], true));
+        }
+
+        CertificateSurgery.AddDuplicate(request, first, second);
+        using var issued = Crafted.Issue(request, root, rootKey);
+        using var signer = CertificateSurgery.Finish(issued, first.Oid!.Value!, rootKey, HashAlgorithmName.SHA256);
+        return Validate(signer, [], Policy(root), Today);
+    }
+
     [Fact]
     public void Pinned_test_root_used_as_the_signer_is_refused()
     {
@@ -377,7 +444,7 @@ public sealed class ChainValidatorTests
             return Issue(request, issuer, issuerKey);
         }
 
-        private static X509Certificate2 Issue(CertificateRequest request, X509Certificate2 issuer, ECDsa issuerKey)
+        public static X509Certificate2 Issue(CertificateRequest request, X509Certificate2 issuer, ECDsa issuerKey)
         {
             request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
             request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(issuer, true, false));

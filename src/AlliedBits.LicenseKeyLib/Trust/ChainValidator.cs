@@ -213,6 +213,17 @@ internal static class ChainValidator
             }
         }
 
+        // RFC 5280 section 4.2: a certificate must not include more than one instance of an extension. Which instance
+        // the checks below would see depends on the platform, so such a certificate is refused outright.
+        foreach (var certificate in chain)
+        {
+            if (HasDuplicateExtension(certificate))
+            {
+                error = NotAuthorized("duplicate-extension");
+                return false;
+            }
+        }
+
         if (CheckSigner(chain[0], policy.SignerEku) is { } signerProblem)
         {
             error = NotAuthorized(signerProblem);
@@ -286,6 +297,23 @@ internal static class ChainValidator
         }
 
         return null;
+    }
+
+    /// <summary>Whether the certificate carries two extensions with the same OID.</summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns><see langword="true"/> when an extension OID repeats.</returns>
+    internal static bool HasDuplicateExtension(X509Certificate2 certificate)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var extension in certificate.Extensions)
+        {
+            if (!seen.Add(extension.Oid?.Value ?? string.Empty))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static T? FindExtension<T>(X509Certificate2 certificate, string oid, Func<X509Extension, T> decode)

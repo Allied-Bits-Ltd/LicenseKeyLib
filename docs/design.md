@@ -291,11 +291,12 @@ The policy must never come from a configuration file the user or operator contro
    manually and identically on every platform:
    - the chain ends at a pinned root (compared by DER bytes), at most 4 certificates;
    - every certificate was valid on the issue date (UTC dates of NotBefore/NotAfter, ±1 day);
+   - no certificate includes an extension more than once (RFC 5280 §4.2; `duplicate-extension`);
    - the signer has the required EKU, digitalSignature key usage when Key Usage is present, and is not a CA;
    - every CA certificate below the root has CA basic constraints, keyCertSign, and either no EKU extension or one that
      includes the required EKU or anyExtendedKeyUsage.
    Failures: `ChainUntrusted` (no chain to a pinned root, bad signatures, validity), `SignerNotAuthorized` (EKU, key
-   usage, constraints).
+   usage, constraints, repeated extensions).
 7. Distrust list (any certificate in the chain) and revoked licence IDs: `SignerDistrusted`, `Revoked`.
 8. `Authentic`: the result carries the `AuthenticLicense` (data, signer subject and thumbprint, root thumbprint,
    embedded or referenced).

@@ -42,7 +42,7 @@ root (pinned in the product, private key offline)
 
 | Setting | Purpose |
 |---|---|
-| Pinned roots | One or more root certificates. Each must be self-issued and a CA. |
+| Pinned roots | One or more root certificates. Each must be self-issued and a CA, and must not include an extension twice. |
 | Signer EKU | The OID every signer must list in its extended key usage. Allied Bits uses `2.25.188026023633945711327794298033842712523` ([identifiers.md](identifiers.md)); every other issuer must use its own OID. |
 | Allowed suites | Default 1–5. Suite 6 (RSA PKCS#1 v1.5) only when the product allows it explicitly. |
 | Referenced signers | Signer certificates, with their CA certificates, that keys may name by ID instead of embedding them. |
@@ -66,11 +66,13 @@ Then the library checks, identically on every platform:
 2. the path has at most 4 certificates;
 3. every certificate, root included, was valid on the licence's **issue date** with one day of tolerance on each side
    (UTC calendar dates of NotBefore and NotAfter), so time zones cannot make a key fail;
-4. the signer lists the required EKU (anyExtendedKeyUsage does not count), has digitalSignature when a key usage
+4. no certificate in the path includes an extension more than once (RFC 5280 section 4.2), because which instance a
+   check would see differs between platforms;
+5. the signer lists the required EKU (anyExtendedKeyUsage does not count), has digitalSignature when a key usage
    extension is present, and is not a CA;
-5. every CA certificate below the root has CA basic constraints, keyCertSign, and either no EKU extension or one with
+6. every CA certificate below the root has CA basic constraints, keyCertSign, and either no EKU extension or one with
    the required EKU or anyExtendedKeyUsage;
-6. every path length constraint, the root's included, is respected.
+7. every path length constraint, the root's included, is respected.
 
 Path length constraints are enforced by the library itself, the same way on every platform; the platform's own
 handling of them is switched off so that it cannot differ between Windows, macOS and Linux.
