@@ -23,7 +23,25 @@ public class EnvelopeCodecTests
         CustomData = new byte[] { 1, 2, 3 },
     };
 
-    private static byte[] Label() => FormatConstants.SignatureLabel.ToArray();
+    private static byte[] Label() => System.Text.Encoding.ASCII.GetBytes("AlliedBits.LicenseKeyLib/LicenseV1\0");
+
+    // Extracts the raw encoded SubjectPublicKeyInfo from a certificate DER: Certificate -> tbsCertificate -> 7th element.
+    private static byte[] SpkiOf(byte[] certificateDer)
+    {
+        var certificate = new System.Formats.Asn1.AsnReader(certificateDer, System.Formats.Asn1.AsnEncodingRules.DER).ReadSequence();
+        var tbs = certificate.ReadSequence();
+        if (tbs.PeekTag().HasSameClassAndValue(new System.Formats.Asn1.Asn1Tag(System.Formats.Asn1.TagClass.ContextSpecific, 0)))
+        {
+            tbs.ReadEncodedValue(); // version
+        }
+
+        for (var i = 0; i < 5; i++)
+        {
+            tbs.ReadEncodedValue(); // serial, signature algorithm, issuer, validity, subject
+        }
+
+        return tbs.ReadEncodedValue().ToArray();
+    }
 
     private static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", string.Empty));
 
@@ -59,7 +77,7 @@ public class EnvelopeCodecTests
         using var pki = TestPki.Create();
         var key = UnsignedLicenseKey.Create(Data(), SignatureSuite.EcdsaP256Sha256, SignerMode.Referenced, pki.Signer);
         var signed = key.DataToSign.ToArray();
-        var expected = SHA256.HashData(pki.Signer.PublicKey.ExportSubjectPublicKeyInfo())[..8];
+        var expected = SHA256.HashData(SpkiOf(pki.Signer.RawData))[..8];
 
         Assert.Equal("52E6EF64010101", Convert.ToHexString(signed.AsSpan(35, 7)));
         Assert.True(signed.AsSpan(42, 8).SequenceEqual(expected));
@@ -255,6 +273,22 @@ public class EnvelopeCodecTests
 
         var ex = Refused(() => UnsignedLicenseKey.Create(Data(), SignatureSuite.EcdsaP256Sha256, SignerMode.Embedded, issued));
         Assert.StartsWith("certificate-length", ex.Message);
+    }
+
+    [Fact]
+    public void The_key_size_limit_is_exact()
+    {
+        using var pki = TestPki.Create();
+        var overhead = UnsignedLicenseKey.FromBody([], SignatureSuite.EcdsaP256Sha256, SignerMode.Embedded, pki.Signer).DataToSign.Length - 35;
+        var bodyLength = FormatConstants.MaxKeyBytes - 64 - overhead;
+
+        var key = UnsignedLicenseKey.FromBody(new byte[bodyLength], SignatureSuite.EcdsaP256Sha256, SignerMode.Embedded, pki.Signer);
+        Assert.Equal(16384, key.Complete(new byte[64]).Length);
+
+        var ex = Assert.Throws<ArgumentException>(
+            () => UnsignedLicenseKey.FromBody(new byte[bodyLength + 1], SignatureSuite.EcdsaP256Sha256, SignerMode.Embedded, pki.Signer));
+        Assert.StartsWith("too-long", ex.Message);
+        Assert.Equal("body", ex.ParamName);
     }
 
     [Fact]
