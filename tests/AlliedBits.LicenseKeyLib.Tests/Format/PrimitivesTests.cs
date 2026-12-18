@@ -53,6 +53,32 @@ public class PrimitivesTests
         Assert.False(VarInt.TryRead(Hex(hex), ref pos, out _));
     }
 
+    [Theory]
+    [InlineData(0xFFFF)]
+    [InlineData(0xFDD0)]
+    [InlineData(0xFDEF)]
+    [InlineData(0xFFFE)]
+    [InlineData(0x1FFFF)]
+    [InlineData(0x10FFFF)]
+    public void Text_rules_reject_noncharacters(int codePoint)
+    {
+        Assert.Equal("noncharacter", TextRules.Check("A" + char.ConvertFromUtf32(codePoint)));
+    }
+
+    [Fact]
+    public void Normalization_probe_is_true_with_real_globalization_support()
+    {
+        Assert.True(TextRules.NormalizationSupported);
+    }
+
+    [Fact]
+    public void Nfc_step_is_skipped_only_when_normalization_is_unsupported()
+    {
+        Assert.Equal("not-nfc", TextRules.Check("Mu\u0308ller", true));
+        Assert.Null(TextRules.Check("Mu\u0308ller", false));
+        Assert.Equal("control-character", TextRules.Check("a\u0001", false));
+    }
+
     [Fact]
     public void VarInt_reads_from_an_offset_and_stops_at_the_end_of_the_value()
     {

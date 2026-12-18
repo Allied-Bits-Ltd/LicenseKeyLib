@@ -10,6 +10,12 @@ internal static class LicenseDate
 {
     private static readonly DateOnly Last = new(9999, 12, 31);
 
+    /// <summary>Gets the largest valid day number (9999-12-31).</summary>
+    public static ulong MaxDayNumber => (ulong)(Last.DayNumber - Epoch.DayNumber);
+
+    /// <summary>Converts a day number within 0 … <see cref="MaxDayNumber"/> to a date.</summary>
+    public static DateOnly FromDays(ulong days) => DateOnly.FromDayNumber(Epoch.DayNumber + (int)days);
+
     /// <summary>Gets day 0: 2000-01-01.</summary>
     public static DateOnly Epoch => new(2000, 1, 1);
 
@@ -25,13 +31,12 @@ internal static class LicenseDate
             return false;
         }
 
-        var max = (ulong)(Last.DayNumber - Epoch.DayNumber);
-        if (days > max)
+        if (days > MaxDayNumber)
         {
             return false;
         }
 
-        date = DateOnly.FromDayNumber(Epoch.DayNumber + (int)days);
+        date = FromDays(days);
         return true;
     }
 

@@ -12,7 +12,6 @@ namespace AlliedBits.LicenseKeyLib;
 internal static class BodyCodec
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-    private static readonly ulong MaxDay = (ulong)(new DateOnly(9999, 12, 31).DayNumber - LicenseDate.Epoch.DayNumber);
 
     /// <summary>Writes <paramref name="data"/>, which must already satisfy <see cref="LicenseDataRules.Check"/>.</summary>
     public static void Write(LicenseData data, IBufferWriter<byte> output)
@@ -122,7 +121,7 @@ internal static class BodyCodec
             return false;
         }
 
-        var seats = (long)(seatsRaw >> 1) ^ -(long)(seatsRaw & 1);
+        var seats = VarInt.ZigZagDecode(seatsRaw);
         if (seats < -1 || seats > int.MaxValue)
         {
             error = Fail(LicenseValidationStatus.Malformed, "out-of-range:seats");
@@ -376,12 +375,12 @@ internal static class BodyCodec
     private static bool ReadDate(ReadOnlySpan<byte> body, ref int pos, string field, out DateOnly date, out CodecError error)
     {
         date = default;
-        if (!ReadVarint(body, ref pos, out var days, out error) || !CheckRange(days, 0, MaxDay, field, out error))
+        if (!ReadVarint(body, ref pos, out var days, out error) || !CheckRange(days, 0, LicenseDate.MaxDayNumber, field, out error))
         {
             return false;
         }
 
-        date = DateOnly.FromDayNumber(LicenseDate.Epoch.DayNumber + (int)days);
+        date = LicenseDate.FromDays(days);
         return true;
     }
 

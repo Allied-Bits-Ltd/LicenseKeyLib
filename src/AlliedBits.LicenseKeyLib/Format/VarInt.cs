@@ -78,9 +78,12 @@ internal static class VarInt
             return false;
         }
 
-        value = (long)(raw >> 1) ^ -(long)(raw & 1);
+        value = ZigZagDecode(raw);
         return true;
     }
+
+    /// <summary>Maps a ZigZag-encoded value back to the signed value.</summary>
+    public static long ZigZagDecode(ulong raw) => (long)(raw >> 1) ^ -(long)(raw & 1);
 
     /// <summary>Writes a ZigZag-mapped signed varint.</summary>
     public static void WriteSigned(IBufferWriter<byte> w, long value) =>

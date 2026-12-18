@@ -178,6 +178,7 @@ public class BodyCodecTests
     [InlineData("00 01 01 2A {D} 0A 00 09 41434D", "truncated")]
     [InlineData("00 01 01 2A {D} 0A 00 03 65CC81", "bad-text:licensee-name:not-nfc")]
     [InlineData("00 01 01 2A {D} 0A 00 00", "bad-text:licensee-name:empty")]
+    [InlineData("00 01 01 2A {D} 0A 00 04 41EFBFBF", "bad-text:licensee-name:noncharacter")]
     [InlineData("00 01 01 2A {D} 0A 00 02 C328", "bad-text:licensee-name:invalid-utf8")]
     [InlineData("00 01 01 2A {D} 0A 00 8108", "field-too-long")]
     [InlineData("00 01 01 2A {D} 0A 00 01 20", "bad-text:licensee-name:surrounding-whitespace")]
