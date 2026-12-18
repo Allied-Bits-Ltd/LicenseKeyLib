@@ -1,23 +1,102 @@
 # AlliedBits.LicenseKeyLib
 
-A .NET library for signed licence keys, in two packages:
+Signed licence keys for .NET: compact keys that state who may use which product, how many seats, which features,
+until when, and which versions and updates are covered, and that nobody can change or forge without the issuer's
+signing key. Keys are issued offline, signed with an X.509 certificate's private key, and validated offline against
+root certificates that the product pins. The key format is fully specified, so that keys issued today validate with
+library versions released years from now.
 
-- `AlliedBits.LicenseKeyLib` validates licence keys.
-- `AlliedBits.LicenseKeyLib.Generation` generates them.
+**Status: pre-release.** Version 1.0.0 is not yet published.
 
-This repository is under construction; there is no released version yet.
+## Packages
+
+| Package | Who uses it | What it does |
+|---|---|---|
+| `AlliedBits.LicenseKeyLib` | Every licensed product | Decodes and validates keys against a compiled-in trust policy, and evaluates the licence for the running build (term, versions, update eligibility). |
+| `AlliedBits.LicenseKeyLib.Generation` | Only the issuer's tools | Signs keys with a certificate from a PFX file, the operating-system store (including hardware tokens) or your own signer. |
+
+A product ships only `AlliedBits.LicenseKeyLib`; it never contains the generator or a private key. Both packages target
+.NET 10 and depend on nothing outside the shared framework.
+
+## Quick start: validate a key
+
+```csharp
+using AlliedBits.LicenseKeyLib;
+
+const string RootPem = "-----BEGIN CERTIFICATE-----\n<your root certificate>\n-----END CERTIFICATE-----";
+const string SignerEku = "2.25.188026023633945711327794298033842712523";
+
+var policy = new LicenseTrustPolicyBuilder().AddRootPem(RootPem).RequireSignerEku(SignerEku).Build();
+var result = new LicenseKeyValidator(policy).Validate(File.ReadAllText("license.key"));
+if (!result.IsAuthentic)
+{
+    Console.WriteLine($"Licence key refused: {result.Status} {result.Detail}");
+    return;
+}
+
+var evaluation = LicenseEvaluator.Evaluate(result.License, new LicenseEvaluationContext
+{
+    ProductId = 1, MajorVersion = 2, ReleaseDate = new DateOnly(2027, 3, 1),
+});
+Console.WriteLine($"{result.License.Data.LicenseeName}: can run {evaluation.CanRun}, term {evaluation.Term}");
+```
+
+The root and the EKU are compiled into the product; never load them from a file that someone could replace.
+
+## Quick start: generate a key
+
+```csharp
+using AlliedBits.LicenseKeyLib;
+using AlliedBits.LicenseKeyLib.Generation;
+
+const string SignerEku = "2.25.188026023633945711327794298033842712523";
+using var signer = CertificateLicenseSigner.FromPkcs12File("signer.pfx", Environment.GetEnvironmentVariable("PFX_PASS"));
+var generator = new LicenseKeyGenerator(signer, new LicenseKeyGeneratorOptions
+{
+    SignerEku = SignerEku,
+    SelfCheckPolicy = new LicenseTrustPolicyBuilder().AddRoot(File.ReadAllBytes("root.cer")).RequireSignerEku(SignerEku).Build(),
+});
+string key = generator.Generate(new LicenseData
+{
+    ProductId = 1, LicenseTypeId = 2, LicenseId = 100001, IssueDate = generator.Today, Seats = 5,
+    LicenseeName = "Example Corporation", ExpirationDate = new DateOnly(2027, 12, 31),
+});
+File.WriteAllText("license.key", key);
+```
+
+The EKU `2.25.188026023633945711327794298033842712523` belongs to Allied Bits; use your own OID for your own keys
+([identifiers.md](docs/identifiers.md)). [pki-openssl.md](docs/pki-openssl.md) shows how to make the root, the signer
+and the PFX, and [samples/](samples/README.md) has a complete issuing tool and checker.
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/format.md](docs/format.md) | The key format, version 1: normative specification, status and detail codes, worked example |
+| [docs/validation.md](docs/validation.md) | Validating and evaluating keys in a product; logging and localization |
+| [docs/generation.md](docs/generation.md) | Generating keys in an issuing tool |
+| [docs/certificates.md](docs/certificates.md) | Signers from code, stores, PFX files and hardware tokens |
+| [docs/integration.md](docs/integration.md) | A complete product integration, including an installer helper |
+| [docs/trust-model.md](docs/trust-model.md) | How trust is decided: pinned roots, EKU, chains, distrust and revocation |
+| [docs/crypto.md](docs/crypto.md) | Cryptographic design: suites, signed data, identifiers |
+| [docs/threat-model.md](docs/threat-model.md) | What keys protect against and what they do not |
+| [docs/pki-openssl.md](docs/pki-openssl.md) | Making the root, signer and PFX with OpenSSL |
+| [docs/rotation.md](docs/rotation.md) | Signer and root rotation, and what to do after a compromise |
+| [docs/identifiers.md](docs/identifiers.md) | Product IDs, licence types and the signer EKU |
+| [docs/building.md](docs/building.md) | Building, testing, strong naming, packaging, fuzzing |
+| [docs/design.md](docs/design.md) | The approved design and its rationale |
+| [testvectors/README.md](testvectors/README.md) | The frozen compatibility vectors |
+| [CHANGELOG.md](CHANGELOG.md) | Changes by version |
 
 ## Building
 
-```
+```sh
 dotnet build AlliedBits.LicenseKeyLib.slnx
 dotnet test --solution AlliedBits.LicenseKeyLib.slnx
 ```
 
-Ordinary builds public-sign with the committed public strong-name key. Release builds pass the private key pair with
-`-p:LicenseKeyLibKeyFile=<path>`; the key is created once by `build/new-key.ps1` (default location
-`~/.lockfob/LicenseKeyLib.release.snk`, kept outside the repository, or the path in `LICENSEKEYLIB_RELEASE_KEY`).
+See [docs/building.md](docs/building.md) for strong naming, release builds, packaging and the leak-check hooks.
 
 ## Licence
 
-Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright (c) Allied Bits Ltd.

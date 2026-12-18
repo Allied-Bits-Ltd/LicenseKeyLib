@@ -70,7 +70,7 @@ openssl req -new -x509 -key root.key -passin env:ROOT_PASS -sha384 -days 10958 \
     -config root.cnf -out root.crt
 ```
 
-With an intermediate CA between the root and the signer, use `pathlen:1` on the root and put the intermediate into the PFX chain (section 4).
+With an intermediate CA between the root and the signer, use `pathlen:1` on the root and put the intermediate into the PFX chain (section 4); see [An intermediate CA](#an-intermediate-ca).
 
 ## 2. Signer
 
@@ -175,8 +175,79 @@ dotnet run --project samples/LicenseKeyCheck -- \
 The checker exits with 0 for an authentic key and 1 for anything else. A key checked against a different root reports
 `ChainUntrusted`; a key with a changed character reports `Corrupted` or `SignatureInvalid`.
 
+## An intermediate CA
+
+Allied Bits issues signers directly from the root. An issuer who prefers an intermediate CA (for example to keep the
+root offline for decades while the intermediate issues signers) creates the root with `pathlen:1` in `root.cnf`, and
+then:
+
+`ca.cnf` (the request):
+
+```ini
+[req]
+distinguished_name = dn
+prompt             = no
+
+[dn]
+O  = Example Software Ltd.
+CN = Example Licence Issuing CA 2026
+```
+
+`ca-ext.cnf` (what the root puts into the certificate):
+
+```ini
+[v3_ca]
+basicConstraints       = critical,CA:TRUE,pathlen:0
+keyUsage               = critical,keyCertSign,cRLSign
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid,issuer
+```
+
+```sh
+read -rs CA_PASS; export CA_PASS              # protects ca.key
+
+# Intermediate key: ECDSA P-384, encrypted
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -pkeyopt ec_param_enc:named_curve \
+    -aes256 -pass env:CA_PASS -out ca.key
+openssl req -new -key ca.key -passin env:CA_PASS -sha384 -config ca.cnf -out ca.csr
+
+# The root issues the intermediate: 10 years (3653 days)
+openssl x509 -req -in ca.csr -CA root.crt -CAkey root.key -passin env:ROOT_PASS -CAcreateserial \
+    -sha384 -days 3653 -extfile ca-ext.cnf -extensions v3_ca -out ca.crt
+```
+
+Then issue the signer as in section 2, with `-CA ca.crt -CAkey ca.key -passin env:CA_PASS` instead of the root, and
+build the PFX with a chain file that holds the intermediate followed by the root:
+
+```sh
+cat ca.crt root.crt > chain.pem
+openssl pkcs12 -export -inkey signer.key -passin env:SIGNER_PASS -in signer.crt -certfile chain.pem \
+    -name "Example Licence Signer" -passout env:PFX_PASS -out signer.pfx
+```
+
+Keys then embed the signer and the intermediate (not the root). An intermediate CA needs no EKU extension; if it has
+one, it must include the licence EKU or anyExtendedKeyUsage. A path holds at most 4 certificates, so at most two
+intermediates. Check a chain with:
+
+```sh
+openssl verify -CAfile root.crt -untrusted ca.crt signer.crt
+```
+
+## SPKI hashes for the distrust list
+
+A product distrusts a compromised signer, intermediate or root by the SHA-256 of its SubjectPublicKeyInfo
+([rotation.md](rotation.md#compromise)). Compute it from the certificate:
+
+```sh
+openssl x509 -in signer.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256
+```
+
+The 64 hex digits are the value for `Distrust(Convert.FromHexString("<hex>"), ...)`. In .NET,
+`LicenseTrustPolicy.ComputeSpkiSha256(certificate)` gives the same bytes.
+
 ## Rotation
 
 Issue the next signer from the offline root before the current one expires, and switch the PFX. With embedded
 certificates, keys carry their own signer, so products need no update. To rotate the root, ship the new root next to the
-old one in product updates well before the first key is signed with it (`AddRoot` can be called twice).
+old one in product updates well before the first key is signed with it (`AddRoot` can be called twice). The full
+procedures, including what to do after a key is compromised, are in [rotation.md](rotation.md).
