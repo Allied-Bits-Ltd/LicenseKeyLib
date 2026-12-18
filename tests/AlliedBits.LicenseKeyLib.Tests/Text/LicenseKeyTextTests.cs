@@ -224,6 +224,23 @@ public class LicenseKeyTextTests
         Assert.Equal(20479, maxData.Length);
     }
 
+    [Theory]
+    [InlineData(600)]   // a typical key: the buffer is on the stack
+    [InlineData(1023)]  // 1638 characters: the buffer needs 1024 bytes, the most that goes on the stack
+    [InlineData(1024)]  // 1640 characters: rented from the pool
+    [InlineData(12000)] // with the separators below, still within the text limit
+    public void Round_trips_around_the_stack_and_pool_buffer_sizes(int length)
+    {
+        var data = SampleKey(length, seed: length);
+        var text = LicenseKeyText.Encode(data);
+        Assert.True(LicenseKeyText.TryDecode(text, out var decoded, out var error), error);
+        Assert.Equal(data, decoded);
+
+        // Separators make the text longer than its symbols; the buffer is sized from the text, so it still fits.
+        Assert.True(LicenseKeyText.TryDecode(string.Join(" ", text.Chunk(4).Select(c => new string(c))), out decoded, out error), error);
+        Assert.Equal(data, decoded);
+    }
+
     [Fact]
     public void Decodes_the_largest_accepted_input()
     {

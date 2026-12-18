@@ -1,6 +1,7 @@
 // Copyright (c) Allied Bits Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 
 namespace AlliedBits.LicenseKeyLib;
@@ -12,6 +13,8 @@ public static class LicenseKeyText
 {
     /// <summary>The maximum length of text accepted by <see cref="TryDecode"/>, white space included.</summary>
     public const int MaxTextLength = 32768;
+
+    private const int StackBufferBytes = 1024;
 
     private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ*~$=U";
 
@@ -110,7 +113,31 @@ public static class LicenseKeyText
             return false;
         }
 
-        Span<byte> buffer = stackalloc byte[((MaxTextLength * 5) + 7) / 8];
+        // Every symbol but the check symbol carries 5 bits, and there are at most text.Length symbols. A typical key fits
+        // on the stack; longer input rents from the pool, cleared before it is returned.
+        int capacity = (text.Length * 5 / 8) + 1;
+        byte[]? rented = null;
+        Span<byte> buffer = capacity <= StackBufferBytes
+            ? stackalloc byte[StackBufferBytes]
+            : (rented = ArrayPool<byte>.Shared.Rent(capacity));
+        try
+        {
+            return Decode(text, buffer[..capacity], out data, out error);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                rented.AsSpan(0, capacity).Clear();
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+    }
+
+    // One pass over the text; buffer holds at least every data byte the text can produce.
+    private static bool Decode(ReadOnlySpan<char> text, Span<byte> buffer, [NotNullWhen(true)] out byte[]? data, [NotNullWhen(false)] out string? error)
+    {
+        data = null;
         int written = 0;
         int acc = 0;
         int accBits = 0;
