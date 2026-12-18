@@ -12,22 +12,18 @@ namespace AlliedBits.LicenseKeyLib.Tests.Vectors;
 
 /// <summary>
 /// Writes <c>testvectors/v1</c> once. The vectors are immutable after they are committed: a new vector set is a new folder.
-/// Run: <c>LICENSEKEYLIB_WRITE_VECTORS=1 dotnet test --project tests/AlliedBits.LicenseKeyLib.Tests --filter-class "AlliedBits.LicenseKeyLib.Tests.Vectors.TestVectorWriter"</c>.
+/// Run: <c>LICENSEKEYLIB_WRITE_VECTORS=1 dotnet test --project tests/AlliedBits.LicenseKeyLib.Tests --filter-class "AlliedBits.LicenseKeyLib.Tests.Vectors.TestVectorWriter" --explicit only</c>.
 /// Only public material is written (certificates and keys); the test PKIs and their private keys are dropped after each case.
 /// </summary>
 public class TestVectorWriter
 {
     private static readonly DateOnly Issue = new(2026, 12, 15);
-    private static readonly DateTimeOffset EvaluationClock = new(2027, 6, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly int[] DefaultSuites = [1, 2, 3, 4, 5];
 
     [Fact(Explicit = true)]
     public void Write_vectors()
     {
-        if (Environment.GetEnvironmentVariable("LICENSEKEYLIB_WRITE_VECTORS") != "1")
-        {
-            return;
-        }
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("LICENSEKEYLIB_WRITE_VECTORS") == "1", "Set LICENSEKEYLIB_WRITE_VECTORS=1 to write the vectors.");
 
         var folder = VectorFolder.V1();
         var jsonPath = Path.Combine(folder, "vectors.json");
@@ -58,6 +54,34 @@ public class TestVectorWriter
         {
             AddBase32(file, RandomNumberGenerator.GetBytes(length));
         }
+
+        // Text that must decode to the header bytes (lowercase, aliases, separators) and text that must be refused.
+        const string header = "52e6ef6401";
+        foreach (var (name, text) in new[]
+        {
+            ("lowercase", "abkeys01v"),
+            ("alias-o-for-0", "ABKEYSO1V"),
+            ("alias-i-for-1", "ABKEYS0IV"),
+            ("alias-l-for-1", "ABKEYS0LV"),
+            ("hyphens", "ABKEY-S01V"),
+            ("spaces-and-line-breaks", " ABKEY\r\nS01V\n"),
+        })
+        {
+            Assert.True(LicenseKeyText.TryDecode(text, out var bytes, out var error), error);
+            Assert.Equal(header, Convert.ToHexStringLower(bytes!));
+            file.Base32Text.Add(new Base32TextVector { Name = name, Text = text, Hex = header });
+        }
+
+        foreach (var (name, text, expectedError) in new[]
+        {
+            ("wrong-check-symbol", "ABKEYS01W", "check-symbol-mismatch"),
+            ("non-zero-padding", "011", "non-zero-padding"), // one byte, the pad bits of the last data symbol are 01; the check symbol is valid
+        })
+        {
+            Assert.False(LicenseKeyText.TryDecode(text, out _, out var error));
+            Assert.Equal(expectedError, error);
+            file.Base32Text.Add(new Base32TextVector { Name = name, Text = text, Error = error });
+        }
     }
 
     private static void AddBase32(VectorFile file, byte[] bytes)
@@ -79,7 +103,9 @@ public class TestVectorWriter
             Seats = 5,
             LicenseeName = "ACME Ltd.",
         };
-        AddBody(file, "minimal", minimal, "00 01 01 2A 8F 4D 0A 00 09 41 43 4D 45 20 4C 74 64 2E".Replace(" ", string.Empty, StringComparison.Ordinal));
+        AddBody(file, "minimal", minimal, "00 01 01 2A 8F 4D 0A 00 09 41 43 4D 45 20 4C 74 64 2E");
+        AddBody(file, "seats-unlimited", minimal with { Seats = -1 }, "00 01 01 2A 8F 4D 01 00 09 41 43 4D 45 20 4C 74 64 2E");
+        AddBody(file, "evaluation-flag", minimal with { IsEvaluation = true }, "01 01 01 2A 8F 4D 0A 00 09 41 43 4D 45 20 4C 74 64 2E");
         AddBody(file, "all-fields", Cases.ProfileData(), null);
     }
 
@@ -90,11 +116,13 @@ public class TestVectorWriter
         var hex = Convert.ToHexStringLower(writer.WrittenSpan);
         if (intendedHex is not null)
         {
-            Assert.Equal(intendedHex.ToLowerInvariant(), hex);
+            Assert.Equal(intendedHex.Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant(), hex);
         }
 
         file.Bodies.Add(new BodyVector { Name = name, Data = DataVector.From(data), BodyHex = hex });
     }
+
+    private sealed record Eval(int Major, string Release, string Today);
 
     private sealed class Cases(string folder, VectorFile file)
     {
@@ -123,17 +151,31 @@ public class TestVectorWriter
             // Valid keys.
             using (var pki = TestPki.Create())
             {
-                Valid("allied-bits-profile", pki, ProfileData(), evaluate: true);
+                Valid("allied-bits-profile", pki, ProfileData(), evals:
+                [
+                    new Eval(2, "2027-03-01", "2027-06-01"), // active, covered, update-eligible
+                    new Eval(3, "2027-03-01", "2027-06-01"), // major version limit reached
+                    new Eval(1, "2027-03-01", "2027-06-01"), // below the minimum major version
+                    new Eval(2, "2027-10-01", "2027-11-01"), // released after the eligible release date limit (before the update end date): the limit wins
+                    new Eval(2, "2027-03-01", "2027-12-20"), // grace period; update eligibility over
+                    new Eval(2, "2027-03-01", "2028-02-01"), // expired
+                    new Eval(2, "2027-03-01", "2026-12-10"), // the clock is behind the issue date
+                ]);
             }
 
             using (var pki = TestPki.Create())
             {
-                Valid("minimal", pki, Basic(2));
+                Valid("minimal", pki, Basic(2), evals: [new Eval(1, "2027-03-01", "2027-06-01")]); // perpetual
             }
 
             using (var pki = TestPki.Create())
             {
                 Valid("referenced", pki, Basic(3), mode: SignerMode.Referenced);
+            }
+
+            using (var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1)))
+            {
+                Valid("referenced-one-intermediate", pki, Basic(6), mode: SignerMode.Referenced);
             }
 
             using (var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1)))
@@ -153,6 +195,13 @@ public class TestVectorWriter
             Suite("suite-5-rsa-pss-sha384", "RSA-2048", SignatureSuite.RsaPssSha384, 15);
             Suite("suite-6-rsa-pkcs1-sha256", "RSA-2048", SignatureSuite.RsaPkcs1Sha256, 16, allowSuite6: true);
 
+            using (var pki = TestPki.Create(new TestPkiOptions(SignerKey: "RSA-2048")))
+            {
+                // The same kind of key under the default policy (suites 1-5): refused.
+                var key = Generate(pki, Basic(17), SignatureSuite.RsaPkcs1Sha256, SignerMode.Embedded);
+                Finish("suite-6-refused-by-default-policy", pki, key, LicenseValidationStatus.UnsupportedAlgorithm, null, null);
+            }
+
             using (var pki = TestPki.Create())
             {
                 var data = Basic(20) with
@@ -161,14 +210,16 @@ public class TestVectorWriter
                     ExpirationDate = new DateOnly(2027, 1, 14),
                     CooldownDays = 7,
                 };
-                Valid("evaluation-license", pki, data, evaluate: true);
+                Valid("evaluation-license", pki, data, evals: [new Eval(1, "2027-01-05", "2027-01-10")]);
             }
 
             using (var pki = TestPki.Create())
             {
+                // Fields 1001 and 1002 are reserved for private and test use: the format will never assign them, so these
+                // keys stay "unknown non-critical extensions" for every future version.
                 var data = Basic(21) with
                 {
-                    Extensions = [new LicenseExtension(20, 123456UL), new LicenseExtension(21, new byte[] { 0xCA, 0xFE })],
+                    Extensions = [new LicenseExtension(1001, 123456UL), new LicenseExtension(1002, new byte[] { 0xCA, 0xFE })],
                 };
                 Valid("unknown-noncritical-extension", pki, data);
             }
@@ -187,20 +238,15 @@ public class TestVectorWriter
             // Refusals.
             using (var pki = TestPki.Create())
             {
-                var data = Basic(30);
-                using var body = new MemoryStream();
-                var writer = new ArrayBufferWriter<byte>();
-                BodyCodec.Write(data, writer);
-                body.Write(writer.WrittenSpan);
-                body.Write([0x26, 0x01]); // field 9, critical, varint 1: unknown to every v1 validator
-                var key = LicenseKeyText.Encode(TestKeys.SignBody(pki, body.ToArray()));
+                // Field 1000 (reserved for private and test use, never assigned), critical, varint 1: unknown to every validator, now and later.
+                var key = LicenseKeyText.Encode(TestKeys.SignBody(pki, BodyOf(Basic(30), [0xA2, 0x1F, 0x01])));
                 Finish("unknown-critical-field", pki, key, LicenseValidationStatus.UnsupportedCriticalField, null, null);
             }
 
             using (var pki = TestPki.Create())
             {
                 var bytes = BinaryOf(pki, Basic(31));
-                bytes[4] = 0x02; // refused before the signature is looked at
+                bytes[4] = 0xFF; // reserved, never assigned: refused before the signature is looked at
                 Finish("unknown-version-byte", pki, LicenseKeyText.Encode(bytes), LicenseValidationStatus.UnsupportedFormatVersion, null, null);
             }
 
@@ -215,7 +261,7 @@ public class TestVectorWriter
             using (var other = TestPki.Create())
             {
                 var key = LicenseKeyText.Encode(BinaryOf(pki, Basic(33)));
-                var vector = NewVector("wrong-root", other.Root.RawData, key, "wrong-root.other-root.cer");
+                var vector = NewVector("wrong-root", other.Root.RawData, "wrong-root.other-root.cer");
                 Write(vector.File, key);
                 Complete(vector, LicenseValidationStatus.ChainUntrusted, null);
             }
@@ -237,6 +283,28 @@ public class TestVectorWriter
                 var key = Generate(pki, Basic(36), null, SignerMode.Embedded);
                 Finish("distrusted-with-cutoff", pki, key, LicenseValidationStatus.SignerDistrusted, null, v => v.Distrusted.Add(Distrust(pki, "2026-12-01", [])));
             }
+
+            // Re-signed bodies that reach the body parser: a byte after the last field, and a reserved licence-flag bit.
+            using (var pki = TestPki.Create())
+            {
+                var key = LicenseKeyText.Encode(TestKeys.SignBody(pki, BodyOf(Basic(37), [0x00])));
+                Finish("malformed-trailing-byte", pki, key, LicenseValidationStatus.Malformed, null, null);
+            }
+
+            using (var pki = TestPki.Create())
+            {
+                var body = BodyOf(Basic(38), []);
+                body[0] = 0x02; // licence flags: only bit 0 (evaluation) is defined
+                var key = LicenseKeyText.Encode(TestKeys.SignBody(pki, body));
+                Finish("reserved-licence-flag", pki, key, LicenseValidationStatus.UnsupportedCriticalField, null, null);
+            }
+        }
+
+        private static byte[] BodyOf(LicenseData data, byte[] suffix)
+        {
+            var writer = new ArrayBufferWriter<byte>();
+            BodyCodec.Write(data, writer);
+            return [.. writer.WrittenSpan, .. suffix];
         }
 
         private static LicenseData Basic(ulong id) => new()
@@ -287,13 +355,13 @@ public class TestVectorWriter
             });
         }
 
-        private void Valid(string name, TestPki pki, LicenseData data, SignerMode mode = SignerMode.Embedded, bool evaluate = false, Action<KeyVector>? mutate = null)
+        private void Valid(string name, TestPki pki, LicenseData data, SignerMode mode = SignerMode.Embedded, Eval[]? evals = null, Action<KeyVector>? mutate = null)
         {
             var key = Generate(pki, data, null, mode);
-            Finish(name, pki, key, LicenseValidationStatus.Authentic, data, mutate, evaluate);
+            Finish(name, pki, key, LicenseValidationStatus.Authentic, data, mutate, evals);
         }
 
-        private KeyVector NewVector(string name, byte[] rootDer, string key, string rootFile)
+        private KeyVector NewVector(string name, byte[] rootDer, string rootFile)
         {
             Write(rootFile, rootDer);
             return new KeyVector
@@ -310,11 +378,11 @@ public class TestVectorWriter
 
         private void Write(string name, string text) => File.WriteAllBytes(Path.Combine(folder, name), new System.Text.UTF8Encoding(false).GetBytes(text));
 
-        private void Finish(string name, TestPki pki, string key, LicenseValidationStatus intended, LicenseData? data, Action<KeyVector>? mutate, bool evaluate = false)
+        private void Finish(string name, TestPki pki, string key, LicenseValidationStatus intended, LicenseData? data, Action<KeyVector>? mutate, Eval[]? evals = null)
         {
-            var vector = NewVector(name, pki.Root.RawData, key, name + ".root.cer");
+            var vector = NewVector(name, pki.Root.RawData, name + ".root.cer");
             Write(vector.File, key);
-            if (key.Length > 0 && IsReferenced(key))
+            if (IsReferenced(key))
             {
                 // Referenced mode: the policy carries the signer and its CA certificates.
                 var referenced = new ReferencedSignerVector { Signer = name + ".signer.cer" };
@@ -330,10 +398,10 @@ public class TestVectorWriter
             }
 
             mutate?.Invoke(vector);
-            Complete(vector, intended, data, evaluate);
+            Complete(vector, intended, data, evals);
         }
 
-        private void Complete(KeyVector vector, LicenseValidationStatus intended, LicenseData? data, bool evaluate = false)
+        private void Complete(KeyVector vector, LicenseValidationStatus intended, LicenseData? data, Eval[]? evals = null)
         {
             var policy = VectorPolicy.Build(folder, vector);
             var result = new LicenseKeyValidator(policy).Validate(File.ReadAllText(Path.Combine(folder, vector.File)));
@@ -345,44 +413,47 @@ public class TestVectorWriter
                 var normalized = result.License.Data;
                 Assert.Equal(data, normalized);
                 vector.Expected.Data = DataVector.From(normalized);
-                if (evaluate)
+                foreach (var eval in evals ?? [])
                 {
-                    AddEvaluations(vector, result.License);
+                    AddEvaluation(vector, result.License, eval);
                 }
+            }
+
+            if (vector.Name == "suite-6-refused-by-default-policy")
+            {
+                Assert.Equal("suite-not-allowed-6", result.Detail);
             }
 
             file.Keys.Add(vector);
         }
 
-        private static void AddEvaluations(KeyVector vector, AuthenticLicense license)
+        private static void AddEvaluation(KeyVector vector, AuthenticLicense license, Eval eval)
         {
-            var releases = new[] { (Major: 2, Release: new DateOnly(2027, 3, 1)), (Major: 3, Release: new DateOnly(2027, 3, 1)) };
-            foreach (var (major, release) in releases)
+            var release = VectorDates.Parse(eval.Release);
+            var today = VectorDates.Parse(eval.Today);
+            var clock = new FakeTimeProvider(new DateTimeOffset(today.Year, today.Month, today.Day, 12, 0, 0, TimeSpan.Zero));
+            clock.SetLocalTimeZone(TimeZoneInfo.Utc);
+            var evaluation = LicenseEvaluator.Evaluate(license, new LicenseEvaluationContext
             {
-                var clock = new FakeTimeProvider(EvaluationClock);
-                clock.SetLocalTimeZone(TimeZoneInfo.Utc);
-                var evaluation = LicenseEvaluator.Evaluate(license, new LicenseEvaluationContext
+                ProductId = license.Data.ProductId,
+                MajorVersion = eval.Major,
+                ReleaseDate = release,
+                TimeProvider = clock,
+            });
+            vector.Evaluations.Add(new EvaluationVector
+            {
+                Context = new ContextVector { ProductId = license.Data.ProductId, MajorVersion = eval.Major, ReleaseDate = eval.Release, Today = eval.Today },
+                Expected = new ExpectedEvaluation
                 {
-                    ProductId = license.Data.ProductId,
-                    MajorVersion = major,
-                    ReleaseDate = release,
-                    TimeProvider = clock,
-                });
-                vector.Evaluations.Add(new EvaluationVector
-                {
-                    Context = new ContextVector { ProductId = license.Data.ProductId, MajorVersion = major, ReleaseDate = VectorDates.Format(release) },
-                    Expected = new ExpectedEvaluation
-                    {
-                        Term = evaluation.Term.ToString(),
-                        DaysLeft = evaluation.DaysLeft,
-                        IsVersionCovered = evaluation.IsVersionCovered,
-                        VersionFailures = evaluation.VersionFailures.ToString(),
-                        IsUpdateEligible = evaluation.IsUpdateEligible,
-                        CanRun = evaluation.CanRun,
-                        ClockBehind = evaluation.ClockBehind,
-                    },
-                });
-            }
+                    Term = evaluation.Term.ToString(),
+                    DaysLeft = evaluation.DaysLeft,
+                    IsVersionCovered = evaluation.IsVersionCovered,
+                    VersionFailures = evaluation.VersionFailures.ToString(),
+                    IsUpdateEligible = evaluation.IsUpdateEligible,
+                    CanRun = evaluation.CanRun,
+                    ClockBehind = evaluation.ClockBehind,
+                },
+            });
         }
 
         // Text starts with ABKEYS0 then the version symbol; the flags byte follows, so decode to look at it.

@@ -5,9 +5,9 @@ validate with library versions released years from now; these files are the proo
 
 ## Rules
 
-- **The files never change once committed.** A fix to a vector hides the regression the vector exists to catch. When
-  the format or the expected behaviour changes on purpose (a new format version), add a new folder (`v2/`) and keep the
-  old one passing.
+- **Existing files never change once committed.** A fix to a vector hides the regression the vector exists to catch.
+  Later additions (new cases, a new format version) go into a new folder (`v2/`, `v3/`, ...). The test suite finds every
+  `testvectors/v*/` folder with a `vectors.json` automatically and runs it; the old folders must keep passing.
 - **Public material only:** certificates (public parts), licence keys and expected results. No private keys, no PFX
   files, no passwords. The signing keys of the test certificates were discarded after the keys were issued.
 - The files are binary-exact (`.gitattributes` marks `testvectors/**` as `-text`): no line-end conversion, and the key
@@ -34,12 +34,17 @@ validate with library versions released years from now; these files are the proo
   `expected` holds `status`, `detail`, `licenseId` and, for authentic keys, every licence field in `data` (dates as
   `yyyy-MM-dd`, custom data and extension bytes as lower-case hex, absent optional fields omitted). `evaluations` list
   an evaluation context (product, major version, release date) and the expected term, days left, version coverage,
-  update eligibility, `canRun` and `clockBehind`.
+  update eligibility, `canRun` and `clockBehind`. Each context carries its own clock: `today` is the local date (the
+  clock shows 12:00 UTC, the local zone is UTC).
+- `base32Text`: `{ name, text, hex | error }`: text a decoder must accept (lowercase, `O`/`I`/`L` aliases, hyphens, white
+  space) or must refuse with the given error code.
 
 ## Fixed values
 
 - Every key was issued on 2026-12-15.
-- Evaluations assume the clock 2027-06-01T12:00:00Z with a UTC local time zone.
+- Evaluations use the `today` of their context (12:00 UTC, local zone UTC).
+- Field numbers 1000-1023 and format version `FF` are reserved and never assigned, so the vectors that use them as
+  "unknown" stay unknown forever.
 - The validity of certificates is checked at the issue date, so the keys keep validating after the test certificates
   expire.
 

@@ -14,6 +14,8 @@ internal sealed class VectorFile
 
     public List<Base32Vector> Base32 { get; set; } = [];
 
+    public List<Base32TextVector> Base32Text { get; set; } = [];
+
     public List<BodyVector> Bodies { get; set; } = [];
 
     public List<KeyVector> Keys { get; set; } = [];
@@ -24,6 +26,18 @@ internal sealed class Base32Vector
     public string Hex { get; set; } = string.Empty;
 
     public string Text { get; set; } = string.Empty;
+}
+
+/// <summary>Text that a decoder must accept (Hex set) or refuse (Error set).</summary>
+internal sealed class Base32TextVector
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Text { get; set; } = string.Empty;
+
+    public string? Hex { get; set; }
+
+    public string? Error { get; set; }
 }
 
 internal sealed class BodyVector
@@ -99,6 +113,9 @@ internal sealed class ContextVector
     public int MajorVersion { get; set; }
 
     public string ReleaseDate { get; set; } = string.Empty;
+
+    /// <summary>The local date the evaluation clock shows (12:00 UTC, local zone UTC).</summary>
+    public string Today { get; set; } = string.Empty;
 }
 
 internal sealed class ExpectedEvaluation
@@ -241,7 +258,10 @@ internal static class VectorJson
     };
 }
 
-/// <summary>Finds the repository's <c>testvectors/v1</c> folder from the test binaries.</summary>
+/// <summary>A loaded vector folder.</summary>
+internal sealed record VectorSet(string Name, string Folder, VectorFile File);
+
+/// <summary>Finds the repository's <c>testvectors/v*</c> folders from the test binaries.</summary>
 internal static class VectorFolder
 {
     public static string RepositoryRoot()
@@ -260,11 +280,29 @@ internal static class VectorFolder
         throw new InvalidOperationException("repository-root-not-found");
     }
 
-    public static string V1() => Path.Combine(RepositoryRoot(), "testvectors", "v1");
+    public static string TestVectors() => Path.Combine(RepositoryRoot(), "testvectors");
 
-    public static VectorFile Load() =>
-        JsonSerializer.Deserialize<VectorFile>(File.ReadAllText(Path.Combine(V1(), "vectors.json")), VectorJson.Options)
-        ?? throw new InvalidOperationException("vectors-empty");
+    public static string V1() => Path.Combine(TestVectors(), "v1");
+
+    /// <summary>Loads every <c>testvectors/v*</c> folder that has a <c>vectors.json</c>; a later set is picked up without a code change.</summary>
+    public static IReadOnlyList<VectorSet> LoadAll()
+    {
+        var sets = new List<VectorSet>();
+        foreach (var folder in Directory.EnumerateDirectories(TestVectors(), "v*").Order(StringComparer.Ordinal))
+        {
+            var path = Path.Combine(folder, "vectors.json");
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            var file = JsonSerializer.Deserialize<VectorFile>(File.ReadAllText(path), VectorJson.Options)
+                ?? throw new InvalidOperationException("vectors-empty");
+            sets.Add(new VectorSet(Path.GetFileName(folder), folder, file));
+        }
+
+        return sets;
+    }
 }
 
 /// <summary>Builds the trust policy a key vector describes, from the files only.</summary>

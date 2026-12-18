@@ -18,16 +18,58 @@
       "text": "ABKEYS01V"
     },
     {
-      "hex": "2d",
-      "text": "5M*"
+      "hex": "1f",
+      "text": "3WD"
     },
     {
-      "hex": "05091c6ea0fcde",
-      "text": "0M4HRVN0ZKF0T"
+      "hex": "724757caf144cf",
+      "text": "E93NFJQH8K7G3"
     },
     {
-      "hex": "b02e260e5e1d9d7078275c1cf11a2ee865136db1a23be9aa3824c14dec35584ceccbff5c0fef894e",
-      "text": "P0Q2C3JY3PEQ0Y17BGEF26HEX1JH6VDHM8XYKAHR4K0MVV1NB16ESJZZBG7YZ2AEC"
+      "hex": "062b86205afc1d6774bbfbdb540488b835ad566cd8a1990e11e9a90b1d6aa9d965d67dd27c9e23b6",
+      "text": "0RNRC82TZGEPEX5VZFDN8148Q0TTTNKCV2GSJ3GHX6MGP7BAN7CPBNKXT9Y9W8XPC"
+    }
+  ],
+  "base32Text": [
+    {
+      "name": "lowercase",
+      "text": "abkeys01v",
+      "hex": "52e6ef6401"
+    },
+    {
+      "name": "alias-o-for-0",
+      "text": "ABKEYSO1V",
+      "hex": "52e6ef6401"
+    },
+    {
+      "name": "alias-i-for-1",
+      "text": "ABKEYS0IV",
+      "hex": "52e6ef6401"
+    },
+    {
+      "name": "alias-l-for-1",
+      "text": "ABKEYS0LV",
+      "hex": "52e6ef6401"
+    },
+    {
+      "name": "hyphens",
+      "text": "ABKEY-S01V",
+      "hex": "52e6ef6401"
+    },
+    {
+      "name": "spaces-and-line-breaks",
+      "text": " ABKEY\r\nS01V\n",
+      "hex": "52e6ef6401"
+    },
+    {
+      "name": "wrong-check-symbol",
+      "text": "ABKEYS01W",
+      "error": "check-symbol-mismatch"
+    },
+    {
+      "name": "non-zero-padding",
+      "text": "011",
+      "error": "non-zero-padding"
     }
   ],
   "bodies": [
@@ -44,6 +86,34 @@
         "licenseeName": "ACME Ltd."
       },
       "bodyHex": "0001012a8f4d0a000941434d45204c74642e"
+    },
+    {
+      "name": "seats-unlimited",
+      "data": {
+        "isEvaluation": false,
+        "productId": 1,
+        "licenseTypeId": 1,
+        "licenseId": 42,
+        "issueDate": "2027-01-10",
+        "seats": -1,
+        "features": 0,
+        "licenseeName": "ACME Ltd."
+      },
+      "bodyHex": "0001012a8f4d01000941434d45204c74642e"
+    },
+    {
+      "name": "evaluation-flag",
+      "data": {
+        "isEvaluation": true,
+        "productId": 1,
+        "licenseTypeId": 1,
+        "licenseId": 42,
+        "issueDate": "2027-01-10",
+        "seats": 5,
+        "features": 0,
+        "licenseeName": "ACME Ltd."
+      },
+      "bodyHex": "0101012a8f4d0a000941434d45204c74642e"
     },
     {
       "name": "all-fields",
@@ -114,7 +184,8 @@
           "context": {
             "productId": 1,
             "majorVersion": 2,
-            "releaseDate": "2027-03-01"
+            "releaseDate": "2027-03-01",
+            "today": "2027-06-01"
           },
           "expected": {
             "term": "Active",
@@ -130,7 +201,8 @@
           "context": {
             "productId": 1,
             "majorVersion": 3,
-            "releaseDate": "2027-03-01"
+            "releaseDate": "2027-03-01",
+            "today": "2027-06-01"
           },
           "expected": {
             "term": "Active",
@@ -140,6 +212,89 @@
             "isUpdateEligible": true,
             "canRun": false,
             "clockBehind": false
+          }
+        },
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 1,
+            "releaseDate": "2027-03-01",
+            "today": "2027-06-01"
+          },
+          "expected": {
+            "term": "Active",
+            "daysLeft": 197,
+            "isVersionCovered": false,
+            "versionFailures": "BelowMinimumMajorVersion",
+            "isUpdateEligible": true,
+            "canRun": false,
+            "clockBehind": false
+          }
+        },
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 2,
+            "releaseDate": "2027-10-01",
+            "today": "2027-11-01"
+          },
+          "expected": {
+            "term": "Active",
+            "daysLeft": 44,
+            "isVersionCovered": false,
+            "versionFailures": "ReleasedAfterDateLimit",
+            "isUpdateEligible": true,
+            "canRun": false,
+            "clockBehind": false
+          }
+        },
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 2,
+            "releaseDate": "2027-03-01",
+            "today": "2027-12-20"
+          },
+          "expected": {
+            "term": "GracePeriod",
+            "isVersionCovered": true,
+            "versionFailures": "None",
+            "isUpdateEligible": false,
+            "canRun": true,
+            "clockBehind": false
+          }
+        },
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 2,
+            "releaseDate": "2027-03-01",
+            "today": "2028-02-01"
+          },
+          "expected": {
+            "term": "Expired",
+            "isVersionCovered": true,
+            "versionFailures": "None",
+            "isUpdateEligible": false,
+            "canRun": false,
+            "clockBehind": false
+          }
+        },
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 2,
+            "releaseDate": "2027-03-01",
+            "today": "2026-12-10"
+          },
+          "expected": {
+            "term": "Active",
+            "daysLeft": 289,
+            "isVersionCovered": true,
+            "versionFailures": "None",
+            "isUpdateEligible": true,
+            "canRun": true,
+            "clockBehind": true
           }
         }
       ]
@@ -176,7 +331,24 @@
           "licenseeName": "ACME Ltd."
         }
       },
-      "evaluations": []
+      "evaluations": [
+        {
+          "context": {
+            "productId": 1,
+            "majorVersion": 1,
+            "releaseDate": "2027-03-01",
+            "today": "2027-06-01"
+          },
+          "expected": {
+            "term": "Perpetual",
+            "isVersionCovered": true,
+            "versionFailures": "None",
+            "isUpdateEligible": true,
+            "canRun": true,
+            "clockBehind": false
+          }
+        }
+      ]
     },
     {
       "name": "referenced",
@@ -209,6 +381,47 @@
           "productId": 1,
           "licenseTypeId": 1,
           "licenseId": 3,
+          "issueDate": "2026-12-15",
+          "seats": 5,
+          "features": 0,
+          "licenseeName": "ACME Ltd."
+        }
+      },
+      "evaluations": []
+    },
+    {
+      "name": "referenced-one-intermediate",
+      "file": "referenced-one-intermediate.txt",
+      "roots": [
+        "referenced-one-intermediate.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [
+        {
+          "signer": "referenced-one-intermediate.signer.cer",
+          "cas": [
+            "referenced-one-intermediate.ca1.cer"
+          ]
+        }
+      ],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Authentic",
+        "detail": "",
+        "licenseId": 6,
+        "data": {
+          "isEvaluation": false,
+          "productId": 1,
+          "licenseTypeId": 1,
+          "licenseId": 6,
           "issueDate": "2026-12-15",
           "seats": 5,
           "features": 0,
@@ -491,6 +704,29 @@
       "evaluations": []
     },
     {
+      "name": "suite-6-refused-by-default-policy",
+      "file": "suite-6-refused-by-default-policy.txt",
+      "roots": [
+        "suite-6-refused-by-default-policy.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "UnsupportedAlgorithm",
+        "detail": "suite-not-allowed-6"
+      },
+      "evaluations": []
+    },
+    {
       "name": "evaluation-license",
       "file": "evaluation-license.txt",
       "roots": [
@@ -528,30 +764,17 @@
         {
           "context": {
             "productId": 1,
-            "majorVersion": 2,
-            "releaseDate": "2027-03-01"
+            "majorVersion": 1,
+            "releaseDate": "2027-01-05",
+            "today": "2027-01-10"
           },
           "expected": {
-            "term": "Expired",
+            "term": "Active",
+            "daysLeft": 4,
             "isVersionCovered": true,
             "versionFailures": "None",
             "isUpdateEligible": true,
-            "canRun": false,
-            "clockBehind": false
-          }
-        },
-        {
-          "context": {
-            "productId": 1,
-            "majorVersion": 3,
-            "releaseDate": "2027-03-01"
-          },
-          "expected": {
-            "term": "Expired",
-            "isVersionCovered": true,
-            "versionFailures": "None",
-            "isUpdateEligible": true,
-            "canRun": false,
+            "canRun": true,
             "clockBehind": false
           }
         }
@@ -589,11 +812,11 @@
           "licenseeName": "ACME Ltd.",
           "extensions": [
             {
-              "fieldNumber": 20,
+              "fieldNumber": 1001,
               "value": 123456
             },
             {
-              "fieldNumber": 21,
+              "fieldNumber": 1002,
               "bytesHex": "cafe"
             }
           ]
@@ -618,7 +841,7 @@
       "referencedSigners": [],
       "distrusted": [
         {
-          "spkiSha256": "b1e54e336684fd34b86f339075b1eaa93fa8731aeabf1fa7db6c37d68009d02a",
+          "spkiSha256": "94eda04718f8a0048b93d28325666f874b7176e8ec9871635ad61c290e79d033",
           "cutoff": "2026-12-20",
           "allowedLicenseIds": []
         }
@@ -658,7 +881,7 @@
       "referencedSigners": [],
       "distrusted": [
         {
-          "spkiSha256": "2ee170c2c65a654d2e069070707d82928b760fad068082ede19ef7c1bc1e566d",
+          "spkiSha256": "189755b09e55e9cc1169b76f9e3b8a606976d9b2eb724ab464e9b3c410b3b4b0",
           "cutoff": "2026-12-01",
           "allowedLicenseIds": [
             23
@@ -702,7 +925,7 @@
       "revoked": [],
       "expected": {
         "status": "UnsupportedCriticalField",
-        "detail": "field-9"
+        "detail": "field-1000"
       },
       "evaluations": []
     },
@@ -725,7 +948,7 @@
       "revoked": [],
       "expected": {
         "status": "UnsupportedFormatVersion",
-        "detail": "version-2"
+        "detail": "version-255"
       },
       "evaluations": []
     },
@@ -843,7 +1066,7 @@
       "referencedSigners": [],
       "distrusted": [
         {
-          "spkiSha256": "1de0b69dd8519bfa029e53cfdc07cb2a7f02e2285d437dca85b7abdd755e81cd",
+          "spkiSha256": "19f37050d80066e0552bb49031ad2082a3922867e0909fe17bff64c3571be71d",
           "cutoff": "2026-12-01",
           "allowedLicenseIds": []
         }
@@ -853,6 +1076,52 @@
         "status": "SignerDistrusted",
         "detail": "distrusted",
         "licenseId": 36
+      },
+      "evaluations": []
+    },
+    {
+      "name": "malformed-trailing-byte",
+      "file": "malformed-trailing-byte.txt",
+      "roots": [
+        "malformed-trailing-byte.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "Malformed",
+        "detail": "field-number"
+      },
+      "evaluations": []
+    },
+    {
+      "name": "reserved-licence-flag",
+      "file": "reserved-licence-flag.txt",
+      "roots": [
+        "reserved-licence-flag.root.cer"
+      ],
+      "signerEku": "2.25.188026023633945711327794298033842712523",
+      "allowedSuites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "referencedSigners": [],
+      "distrusted": [],
+      "revoked": [],
+      "expected": {
+        "status": "UnsupportedCriticalField",
+        "detail": "license-flags"
       },
       "evaluations": []
     }

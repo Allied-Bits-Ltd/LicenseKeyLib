@@ -127,7 +127,7 @@ Thread safety: `LicenseTrustPolicy`, `LicenseKeyValidator` and `AuthenticLicense
 | Offset | Size | Field | Rules |
 |---|---|---|---|
 | 0 | 4 | magic | `52 E6 EF 64`. In text the key then starts with `ABKEYS0`, and with `ABKEYS01` for format version 1. |
-| 4 | 1 | format version | `01`. Any other value: `UnsupportedFormatVersion`. |
+| 4 | 1 | format version | `01`. Any other value: `UnsupportedFormatVersion`. The value `FF` is reserved and will never be assigned to a format version. |
 | 5 | 1 | envelope flags | bits 0–1: signer mode, 0 = embedded, 1 = referenced (values 2 and 3 are invalid). Bits 2–7 MUST be 0. |
 | 6 | 1 | suite | §5.5. Unknown or not allowed by the policy: `UnsupportedAlgorithm`. |
 | 7 | … | signer section | §5.3 |
@@ -164,7 +164,7 @@ Fixed core, in this order:
 
 Then optional fields until the signature. Each is a varint key followed by a value:
 
-- key = `fieldNumber << 2 | critical << 1 | wireType`; field number 1–1023; wire type 0 = varint, 1 = varint byte
+- key = `fieldNumber << 2 | critical << 1 | wireType`; field number 1–1023, of which 1000–1023 are reserved for private and test use and will never be assigned by the format; wire type 0 = varint, 1 = varint byte
   length (0–1024) + bytes.
 - Field numbers strictly ascending (no duplicates, canonical order).
 - A known field with the wrong wire type or critical bit: `Malformed`.
