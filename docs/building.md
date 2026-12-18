@@ -32,8 +32,10 @@ dotnet test --solution AlliedBits.LicenseKeyLib.slnx
 - Warnings are errors (`TreatWarningsAsErrors`), with the .NET analyzers at `latest-recommended`, code style enforced
   in the build, nullable reference types, and the public API analyzers: every public member needs an XML doc comment
   and an entry in the project's `PublicAPI.Unshipped.txt`.
-- Builds are deterministic. With `CI=true` the build also sets `ContinuousIntegrationBuild`, which normalizes source
-  paths in the symbols.
+- Builds are deterministic. Release builds (`-c Release`), builds with the private key (`-p:LicenseKeyLibKeyFile=...`)
+  and builds with `CI=true` also set `ContinuousIntegrationBuild`, which maps the source paths to `/_/`, so that no
+  local path of the build machine ends up in the assemblies or the symbols. Debug builds keep the local paths for
+  debugging.
 - The .NET SDK adds SourceLink information to the symbols when the clone has a GitHub remote (`origin`); build
   releases from such a clone.
 - One test class: `dotnet test --project tests/AlliedBits.LicenseKeyLib.Tests --filter-class "<full class name>"`.
@@ -96,7 +98,7 @@ The assemblies are strong-named with an RSA key pair owned by Allied Bits.
   deliberately (`-Force`). Back the private key up offline.
 
 There is no release script yet. A release is: build and test on Windows, macOS and Linux; run the fuzzer; pack with
-the private key, with `CI=true`, from a clone whose `origin` is the GitHub repository; check the packages (below);
+the private key, in Release, from a clone whose `origin` is the GitHub repository; check the packages (below);
 tag the commit.
 
 ## Packages
@@ -107,9 +109,11 @@ dotnet pack AlliedBits.LicenseKeyLib.slnx -c Release -o <output folder>
 
 produces `AlliedBits.LicenseKeyLib.<version>.nupkg` and `AlliedBits.LicenseKeyLib.Generation.<version>.nupkg`, each
 with a `.snupkg` symbol package, and runs package validation. A package holds the assembly, its XML documentation, the
-repository README and the package metadata (licence expression Apache-2.0, repository URL and commit). Tests,
+repository README, the `NOTICE` file and the package metadata (licence expression Apache-2.0, repository URL and commit). Tests,
 samples, vectors and certificates are never packed. Keep the output folder outside the repository, or use
-`artifacts/`, which git ignores.
+`artifacts/`, which git ignores. Before publishing, check that no local path is in the assemblies: search the unpacked
+DLLs for the build machine's user-profile folder name and its source folder (for example with `grep -a -c`); both
+counts must be 0.
 
 ## Leak check
 

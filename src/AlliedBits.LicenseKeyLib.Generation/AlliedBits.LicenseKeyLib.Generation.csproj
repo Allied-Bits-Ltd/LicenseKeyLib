@@ -20,6 +20,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\NOTICE" Pack="true" PackagePath="\" />
     <ProjectReference Include="..\AlliedBits.LicenseKeyLib\AlliedBits.LicenseKeyLib.csproj" />
     <InternalsVisibleTo Include="AlliedBits.LicenseKeyLib.Tests" Key="$(LicenseKeyLibPublicKey)" />
     <InternalsVisibleTo Include="AlliedBits.LicenseKeyLib.Fuzz" Key="$(LicenseKeyLibPublicKey)" />

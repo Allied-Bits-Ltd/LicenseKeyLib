@@ -25,7 +25,9 @@
     <PublicSign Condition="'$(LicenseKeyLibKeyFile)' != ''">false</PublicSign>
   </PropertyGroup>
   <Import Project="build/LicenseKeyLib.publickey.props" />
-  <PropertyGroup Condition="'$(CI)' == 'true'">
+  <!-- ContinuousIntegrationBuild maps the source paths to /_/, so that no local path of the build machine ends up in the
+       assemblies or the symbols. Always on for release-key and Release builds (the ones that are packed), and on CI. -->
+  <PropertyGroup Condition="'$(CI)' == 'true' or '$(LicenseKeyLibKeyFile)' != '' or '$(Configuration)' == 'Release'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>
