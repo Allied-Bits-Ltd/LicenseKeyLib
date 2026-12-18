@@ -122,3 +122,22 @@ AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.LicenseTrustPolicyBuilder() -
 AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.RequireSignerEku(string! oid) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
 AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.Revoke(params ulong[]! licenseIds) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
 static AlliedBits.LicenseKeyLib.LicenseTrustPolicy.ComputeSpkiSha256(System.Security.Cryptography.X509Certificates.X509Certificate2! certificate) -> byte[]!
+AlliedBits.LicenseKeyLib.AuthenticLicense
+AlliedBits.LicenseKeyLib.AuthenticLicense.Data.get -> AlliedBits.LicenseKeyLib.LicenseData!
+AlliedBits.LicenseKeyLib.AuthenticLicense.RootThumbprint.get -> string!
+AlliedBits.LicenseKeyLib.AuthenticLicense.SignerMode.get -> AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.AuthenticLicense.SignerSubject.get -> string!
+AlliedBits.LicenseKeyLib.AuthenticLicense.SignerThumbprint.get -> string!
+AlliedBits.LicenseKeyLib.AuthenticLicense.Suite.get -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.LicenseKeyValidator
+AlliedBits.LicenseKeyLib.LicenseKeyValidator.LicenseKeyValidator(AlliedBits.LicenseKeyLib.LicenseTrustPolicy! policy) -> void
+AlliedBits.LicenseKeyLib.LicenseKeyValidator.Validate(System.ReadOnlySpan<char> text) -> AlliedBits.LicenseKeyLib.LicenseValidationResult!
+AlliedBits.LicenseKeyLib.LicenseKeyValidator.ValidateBinary(System.ReadOnlySpan<byte> key) -> AlliedBits.LicenseKeyLib.LicenseValidationResult!
+AlliedBits.LicenseKeyLib.LicenseValidationResult
+AlliedBits.LicenseKeyLib.LicenseValidationResult.Detail.get -> string!
+AlliedBits.LicenseKeyLib.LicenseValidationResult.IsAuthentic.get -> bool
+AlliedBits.LicenseKeyLib.LicenseValidationResult.License.get -> AlliedBits.LicenseKeyLib.AuthenticLicense?
+AlliedBits.LicenseKeyLib.LicenseValidationResult.LicenseId.get -> ulong?
+AlliedBits.LicenseKeyLib.LicenseValidationResult.SignerThumbprint.get -> string?
+AlliedBits.LicenseKeyLib.LicenseValidationResult.Status.get -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+override AlliedBits.LicenseKeyLib.LicenseValidationResult.ToString() -> string!
