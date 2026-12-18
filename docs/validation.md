@@ -44,8 +44,8 @@ if (result.IsAuthentic)
 
 | Method | Effect | Refusals (`ArgumentException` message starts with) |
 |---|---|---|
-| `AddRoot(X509Certificate2)`, `AddRoot(ReadOnlySpan<byte> der)` | Pins a root. Duplicates are ignored. | `root-not-self-signed`, `root-not-ca`, `bad-certificate` |
-| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text; if one block is refused, none is pinned. | `bad-certificate` (also when there is no block), `root-not-self-signed`, `root-not-ca` |
+| `AddRoot(X509Certificate2)`, `AddRoot(ReadOnlySpan<byte> der)` | Pins a root. Duplicates are ignored. The bytes must be exactly one DER certificate: PEM text or trailing bytes are `bad-certificate` (use `AddRootPem` for PEM). | `root-not-self-signed`, `root-not-ca`, `bad-certificate` |
+| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text; if one block is refused, none is pinned. Each block must decode to exactly one DER certificate. | `bad-certificate` (also when there is no block), `root-not-self-signed`, `root-not-ca` |
 | `RequireSignerEku(string oid)` | Sets the required signer EKU; a later call replaces it. | `bad-oid` |
 | `AllowSuites(params SignatureSuite[])` | Replaces the allowed suites (default 1–5). | `no-suites`, `unknown-suite` |
 | `AddReferencedSigner(signer, params caCertificates)` | Registers a signer for referenced keys. | `self-signed-in-key` |

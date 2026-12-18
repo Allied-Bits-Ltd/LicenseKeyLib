@@ -39,6 +39,7 @@ public sealed class LicenseTrustPolicyBuilder
     }
 
     /// <summary>Pins a root certificate given as DER. It must be self-issued and a CA.</summary>
+    /// <remarks>The bytes must be exactly one DER-encoded certificate: PEM text and trailing bytes are refused (<c>bad-certificate</c>). Use <see cref="AddRootPem"/> for PEM.</remarks>
     /// <param name="der">The DER encoding.</param>
     /// <returns>This builder.</returns>
     public LicenseTrustPolicyBuilder AddRoot(ReadOnlySpan<byte> der)
@@ -50,6 +51,7 @@ public sealed class LicenseTrustPolicyBuilder
     }
 
     /// <summary>Pins every certificate found in PEM text (one or more CERTIFICATE blocks).</summary>
+    /// <remarks>Each block must decode to exactly one DER-encoded certificate, with no trailing bytes (<c>bad-certificate</c>).</remarks>
     /// <param name="pem">The PEM text.</param>
     /// <returns>This builder.</returns>
     public LicenseTrustPolicyBuilder AddRootPem(string pem)
@@ -256,6 +258,13 @@ public sealed class LicenseTrustPolicyBuilder
 
         using (certificate)
         {
+            // The loader also accepts PEM text and DER followed by other bytes; a root is pinned by its exact DER bytes,
+            // so anything else would be accepted here and then never match a chain.
+            if (!certificate.RawData.AsSpan().SequenceEqual(der))
+            {
+                throw new ArgumentException("bad-certificate", paramName);
+            }
+
             CheckRoot(certificate, paramName);
         }
     }

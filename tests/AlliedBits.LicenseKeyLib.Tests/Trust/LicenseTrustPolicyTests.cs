@@ -76,6 +76,43 @@ public sealed class LicenseTrustPolicyTests
         Assert.True(policy.Roots[0].Span.SequenceEqual(pki.Root.RawData));
     }
 
+    [Fact]
+    public void Pem_bytes_passed_as_der_are_refused()
+    {
+        using var pki = TestPki.Create();
+        var pemBytes = System.Text.Encoding.ASCII.GetBytes(pki.Root.ExportCertificatePem());
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRoot(pemBytes));
+        Assert.Contains("bad-certificate", ex.Message);
+    }
+
+    [Fact]
+    public void Der_with_trailing_bytes_is_refused()
+    {
+        using var pki = TestPki.Create();
+        byte[] der = [.. pki.Root.RawData, 0x00];
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRoot(der));
+        Assert.Contains("bad-certificate", ex.Message);
+    }
+
+    [Fact]
+    public void Pem_block_whose_base64_carries_trailing_bytes_is_refused()
+    {
+        using var pki = TestPki.Create();
+        var pem = new string(PemEncoding.Write("CERTIFICATE", [.. pki.Root.RawData, 0x00, 0x01]));
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRootPem(pem));
+        Assert.Contains("bad-certificate", ex.Message);
+    }
+
+    [Fact]
+    public void Plain_der_and_normal_pem_are_accepted_and_match_the_certificate()
+    {
+        using var pki = TestPki.Create();
+        var fromDer = new LicenseTrustPolicyBuilder().AddRoot(pki.Root.RawData).RequireSignerEku(TestPki.Eku).Build();
+        var fromPem = new LicenseTrustPolicyBuilder().AddRootPem(pki.Root.ExportCertificatePem()).RequireSignerEku(TestPki.Eku).Build();
+        Assert.True(fromDer.Roots[0].Span.SequenceEqual(pki.Root.RawData));
+        Assert.True(fromPem.Roots[0].Span.SequenceEqual(pki.Root.RawData));
+    }
+
     [Theory]
     [InlineData("2.5.29.37")]
     [InlineData("0.0")]
