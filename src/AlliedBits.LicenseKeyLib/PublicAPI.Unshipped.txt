@@ -24,3 +24,60 @@ AlliedBits.LicenseKeyLib.LicenseValidationStatus.ChainUntrusted = 8 -> AlliedBit
 AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerNotAuthorized = 9 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
 AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerDistrusted = 10 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
 AlliedBits.LicenseKeyLib.LicenseValidationStatus.Revoked = 11 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseData
+AlliedBits.LicenseKeyLib.LicenseData.<Clone>$() -> AlliedBits.LicenseKeyLib.LicenseData!
+AlliedBits.LicenseKeyLib.LicenseData.CooldownDays.get -> int?
+AlliedBits.LicenseKeyLib.LicenseData.CooldownDays.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.CustomData.get -> System.ReadOnlyMemory<byte>?
+AlliedBits.LicenseKeyLib.LicenseData.CustomData.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.EligibleReleaseDateLimit.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseData.EligibleReleaseDateLimit.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Equals(AlliedBits.LicenseKeyLib.LicenseData? other) -> bool
+AlliedBits.LicenseKeyLib.LicenseData.ExpirationDate.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseData.ExpirationDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Extensions.get -> System.Collections.Generic.IReadOnlyList<AlliedBits.LicenseKeyLib.LicenseExtension!>!
+AlliedBits.LicenseKeyLib.LicenseData.Extensions.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Features.get -> ulong
+AlliedBits.LicenseKeyLib.LicenseData.Features.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.IsEvaluation.get -> bool
+AlliedBits.LicenseKeyLib.LicenseData.IsEvaluation.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.IssueDate.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseData.IssueDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseData() -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseId.get -> ulong
+AlliedBits.LicenseKeyLib.LicenseData.LicenseId.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseTypeId.get -> int
+AlliedBits.LicenseKeyLib.LicenseData.LicenseTypeId.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseeName.get -> string!
+AlliedBits.LicenseKeyLib.LicenseData.LicenseeName.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.MajorVersionLimit.get -> int?
+AlliedBits.LicenseKeyLib.LicenseData.MajorVersionLimit.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.MinimumMajorVersion.get -> int?
+AlliedBits.LicenseKeyLib.LicenseData.MinimumMajorVersion.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.OrderInformation.get -> string?
+AlliedBits.LicenseKeyLib.LicenseData.OrderInformation.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.ProductId.get -> int
+AlliedBits.LicenseKeyLib.LicenseData.ProductId.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Seats.get -> int
+AlliedBits.LicenseKeyLib.LicenseData.Seats.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.UpdateEligibilityEndDate.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseData.UpdateEligibilityEndDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseExtension
+AlliedBits.LicenseKeyLib.LicenseExtension.<Clone>$() -> AlliedBits.LicenseKeyLib.LicenseExtension!
+AlliedBits.LicenseKeyLib.LicenseExtension.Bytes.get -> System.ReadOnlyMemory<byte>
+AlliedBits.LicenseKeyLib.LicenseExtension.Equals(AlliedBits.LicenseKeyLib.LicenseExtension? other) -> bool
+AlliedBits.LicenseKeyLib.LicenseExtension.FieldNumber.get -> int
+AlliedBits.LicenseKeyLib.LicenseExtension.IsBytes.get -> bool
+AlliedBits.LicenseKeyLib.LicenseExtension.LicenseExtension(int fieldNumber, System.ReadOnlySpan<byte> value) -> void
+AlliedBits.LicenseKeyLib.LicenseExtension.LicenseExtension(int fieldNumber, ulong value) -> void
+AlliedBits.LicenseKeyLib.LicenseExtension.Value.get -> ulong
+override AlliedBits.LicenseKeyLib.LicenseData.Equals(object? obj) -> bool
+override AlliedBits.LicenseKeyLib.LicenseData.GetHashCode() -> int
+override AlliedBits.LicenseKeyLib.LicenseData.ToString() -> string!
+override AlliedBits.LicenseKeyLib.LicenseExtension.Equals(object? obj) -> bool
+override AlliedBits.LicenseKeyLib.LicenseExtension.GetHashCode() -> int
+override AlliedBits.LicenseKeyLib.LicenseExtension.ToString() -> string!
+static AlliedBits.LicenseKeyLib.LicenseData.operator !=(AlliedBits.LicenseKeyLib.LicenseData? left, AlliedBits.LicenseKeyLib.LicenseData? right) -> bool
+static AlliedBits.LicenseKeyLib.LicenseData.operator ==(AlliedBits.LicenseKeyLib.LicenseData? left, AlliedBits.LicenseKeyLib.LicenseData? right) -> bool
+static AlliedBits.LicenseKeyLib.LicenseExtension.operator !=(AlliedBits.LicenseKeyLib.LicenseExtension? left, AlliedBits.LicenseKeyLib.LicenseExtension? right) -> bool
+static AlliedBits.LicenseKeyLib.LicenseExtension.operator ==(AlliedBits.LicenseKeyLib.LicenseExtension? left, AlliedBits.LicenseKeyLib.LicenseExtension? right) -> bool
