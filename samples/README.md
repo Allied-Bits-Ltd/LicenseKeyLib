@@ -1,0 +1,52 @@
+# Samples
+
+Two console programs show the intended use of the libraries. They are samples: they depend only on the two library
+projects, are not packed, and are part of the solution so that they build with it.
+
+| Sample | Library | What it shows |
+|---|---|---|
+| `LicenseKeyGen` | `AlliedBits.LicenseKeyLib.Generation` | An issuing tool: loads a signer from a PFX file or the operating-system store, reads a licence description (`license-example.json`), generates a key, and checks it before writing it. |
+| `LicenseKeyCheck` | `AlliedBits.LicenseKeyLib` | A product-side check: pins root certificates, validates a key, prints the licence fields and, with a product context, the evaluation. |
+
+## Build
+
+```sh
+dotnet build AlliedBits.LicenseKeyLib.slnx
+```
+
+## Make the certificates
+
+`docs/pki-openssl.md` has the OpenSSL commands for a root, a signer, the root as `root.cer` and the signer's PFX.
+Keep those files in a folder outside the repository.
+
+## Generate a key
+
+```sh
+dotnet run --project samples/LicenseKeyGen -- \
+    --pfx signer.pfx --password-env PFX_PASS \
+    --eku 2.25.188026023633945711327794298033842712523 \
+    --in samples/license-example.json --out key.txt --self-check-root root.cer
+```
+
+- The PFX password comes from the environment variable named by `--password-env`; without it the tool asks on the
+  terminal without echo. A password is never accepted as an argument.
+- `--store CurrentUser|LocalMachine --thumbprint <hex>` uses a certificate in the operating-system store instead; its
+  key stays in its provider.
+- `--grouped` writes the key in groups of five characters; `--referenced` names the signer instead of embedding it
+  (the checker then needs `--signer`); `--force` overwrites an existing output file.
+- The licence file uses camelCase `LicenseData` property names, dates as `yyyy-MM-dd` and `customData` as hex.
+  `issueDate` is optional and defaults to today.
+- The tool prints only the output path, the key size and the licence ID.
+
+## Check a key
+
+```sh
+dotnet run --project samples/LicenseKeyCheck -- \
+    --root root.cer --eku 2.25.188026023633945711327794298033842712523 \
+    --key key.txt --product 1 --major 2 --release 2026-12-18
+```
+
+The exit code is 0 for an authentic key and 1 for anything else. Without `--product`, `--major` and `--release` the
+tool only validates; with them it also evaluates the licence for that product, version and release date.
+
+Both programs print their usage with `--help`, and exit with 2 on bad arguments.

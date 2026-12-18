@@ -1,0 +1,16 @@
+{
+  "productId": 1,
+  "licenseTypeId": 2,
+  "licenseId": 100001,
+  "seats": 5,
+  "licenseeName": "Example Corporation",
+  "features": 3,
+  "isEvaluation": false,
+  "expirationDate": "2036-12-31",
+  "cooldownDays": 30,
+  "updateEligibilityEndDate": "2028-12-31",
+  "minimumMajorVersion": 1,
+  "majorVersionLimit": 5,
+  "orderInformation": "Order 2026-0042",
+  "customData": "0a0b0c0d"
+}

@@ -3,6 +3,10 @@
     <Project Path="src/AlliedBits.LicenseKeyLib/AlliedBits.LicenseKeyLib.csproj" />
     <Project Path="src/AlliedBits.LicenseKeyLib.Generation/AlliedBits.LicenseKeyLib.Generation.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/LicenseKeyGen/LicenseKeyGen.csproj" />
+    <Project Path="samples/LicenseKeyCheck/LicenseKeyCheck.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AlliedBits.LicenseKeyLib.Tests/AlliedBits.LicenseKeyLib.Tests.csproj" />
     <Project Path="tests/AlliedBits.LicenseKeyLib.Fuzz/AlliedBits.LicenseKeyLib.Fuzz.csproj" />

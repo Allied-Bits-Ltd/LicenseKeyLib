@@ -1,0 +1,305 @@
+// Copyright (c) Allied Bits Ltd.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+using AlliedBits.LicenseKeyLib;
+using AlliedBits.LicenseKeyLib.Generation;
+
+const string Usage = """
+    LicenseKeyGen: issues a signed licence key from a JSON description.
+
+    Usage:
+      LicenseKeyGen (--pfx <file> [--password-env <VAR>] | --store <CurrentUser|LocalMachine> --thumbprint <hex>)
+                    --eku <oid> --in <licence.json> --out <key.txt>
+                    [--grouped] [--referenced] [--self-check-root <root.cer>] [--force]
+
+    The PFX password is read from the environment variable named by --password-env, or typed without echo.
+    It is never accepted as an argument. --out refuses to overwrite a file unless --force is given.
+    Exit codes: 0 key written, 1 failure, 2 bad arguments.
+    """;
+
+if (args.Length == 0 || args.Contains("--help") || args.Contains("-h") || args.Contains("-?"))
+{
+    Console.Error.WriteLine(Usage);
+    return args.Length == 0 ? 2 : 0;
+}
+
+var values = new Dictionary<string, string>(StringComparer.Ordinal);
+var flags = new HashSet<string>(StringComparer.Ordinal);
+string[] valueOptions = ["--pfx", "--password-env", "--store", "--thumbprint", "--eku", "--in", "--out", "--self-check-root"];
+string[] flagOptions = ["--grouped", "--referenced", "--force"];
+for (var i = 0; i < args.Length; i++)
+{
+    var arg = args[i];
+    if (flagOptions.Contains(arg))
+    {
+        flags.Add(arg);
+    }
+    else if (valueOptions.Contains(arg) && i + 1 < args.Length && !values.ContainsKey(arg))
+    {
+        values[arg] = args[++i];
+    }
+    else
+    {
+        // Includes --password and anything else unknown: a password is never taken from the command line.
+        return BadArguments(arg == "--password" || arg == "-p"
+            ? "The password is never taken from an argument; use --password-env <VAR> or the prompt."
+            : $"Unknown, repeated or incomplete option: {arg}");
+    }
+}
+
+foreach (var required in new[] { "--eku", "--in", "--out" })
+{
+    if (!values.ContainsKey(required))
+    {
+        return BadArguments($"Missing {required}.");
+    }
+}
+
+var usePfx = values.ContainsKey("--pfx");
+var useStore = values.ContainsKey("--store");
+if (usePfx == useStore)
+{
+    return BadArguments("Give either --pfx or --store.");
+}
+
+if (useStore && (!values.ContainsKey("--thumbprint") || values.ContainsKey("--password-env")))
+{
+    return BadArguments("--store needs --thumbprint and takes no --password-env.");
+}
+
+if (usePfx && values.ContainsKey("--thumbprint"))
+{
+    return BadArguments("--thumbprint belongs to --store.");
+}
+
+var outPath = values["--out"];
+if (File.Exists(outPath) && !flags.Contains("--force"))
+{
+    Console.Error.WriteLine("The output file exists; use --force to overwrite it.");
+    return 1;
+}
+
+LicenseData data;
+try
+{
+    data = LicenseJson.Read(File.ReadAllText(values["--in"], Encoding.UTF8));
+}
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException or ArgumentException)
+{
+    Console.Error.WriteLine($"Cannot read the licence description: {ex.Message}");
+    return 1;
+}
+
+LicenseTrustPolicy? selfCheck = null;
+if (values.TryGetValue("--self-check-root", out var rootPath))
+{
+    try
+    {
+        selfCheck = new LicenseTrustPolicyBuilder()
+            .AddRoot(File.ReadAllBytes(rootPath))
+            .RequireSignerEku(values["--eku"])
+            .Build();
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException)
+    {
+        Console.Error.WriteLine($"Cannot use the self-check root: {ex.Message}");
+        return 1;
+    }
+}
+
+CertificateLicenseSigner signer;
+try
+{
+    if (usePfx)
+    {
+        var password = ReadPassword(values);
+        if (password is null)
+        {
+            return 1;
+        }
+
+        signer = CertificateLicenseSigner.FromPkcs12File(values["--pfx"], password);
+    }
+    else
+    {
+        if (!Enum.TryParse<StoreLocation>(values["--store"], ignoreCase: true, out var location)
+            || location is not (StoreLocation.CurrentUser or StoreLocation.LocalMachine))
+        {
+            return BadArguments("--store must be CurrentUser or LocalMachine.");
+        }
+
+        signer = CertificateLicenseSigner.FromStore(location, values["--thumbprint"]);
+    }
+}
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or CryptographicException)
+{
+    // Only the exception type and the library's short code: a loader's message could echo more than it should.
+    Console.Error.WriteLine($"Cannot load the signer ({ex.GetType().Name}).");
+    return 1;
+}
+
+using (signer)
+{
+    try
+    {
+        var generator = new LicenseKeyGenerator(signer, new LicenseKeyGeneratorOptions
+        {
+            SignerEku = values["--eku"],
+            SignerMode = flags.Contains("--referenced") ? SignerMode.Referenced : SignerMode.Embedded,
+            SelfCheckPolicy = selfCheck,
+        });
+
+        // The issue date defaults to today's date from the generator, as the library intends.
+        if (data.IssueDate == default)
+        {
+            data = data with { IssueDate = generator.Today };
+        }
+
+        var binary = generator.GenerateBinary(data);
+        var text = LicenseKeyText.Encode(binary, flags.Contains("--grouped") ? LicenseKeyTextFormat.Grouped : null);
+        File.WriteAllText(outPath, text + Environment.NewLine, new UTF8Encoding(false));
+        Console.WriteLine($"Written: {outPath}");
+        Console.WriteLine($"Key size: {binary.Length} bytes, {text.Length} characters");
+        Console.WriteLine($"Licence ID: {data.LicenseId}");
+        return 0;
+    }
+    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+    {
+        // The library's messages are short detail codes and never carry secret data.
+        Console.Error.WriteLine($"Cannot generate the key: {ex.Message}");
+        return 1;
+    }
+}
+
+static int BadArguments(string message)
+{
+    Console.Error.WriteLine(message);
+    Console.Error.WriteLine();
+    Console.Error.WriteLine(Usage);
+    return 2;
+}
+
+static string? ReadPassword(Dictionary<string, string> values)
+{
+    if (values.TryGetValue("--password-env", out var variable))
+    {
+        var fromEnvironment = Environment.GetEnvironmentVariable(variable);
+        if (string.IsNullOrEmpty(fromEnvironment))
+        {
+            Console.Error.WriteLine($"The environment variable {variable} is not set or empty.");
+            return null;
+        }
+
+        return fromEnvironment;
+    }
+
+    if (Console.IsInputRedirected)
+    {
+        Console.Error.WriteLine("No terminal to prompt on; use --password-env <VAR>.");
+        return null;
+    }
+
+    Console.Error.Write("PFX password: ");
+    var builder = new StringBuilder();
+    while (true)
+    {
+        var key = Console.ReadKey(intercept: true);
+        if (key.Key == ConsoleKey.Enter)
+        {
+            break;
+        }
+
+        if (key.Key == ConsoleKey.Backspace)
+        {
+            if (builder.Length > 0)
+            {
+                builder.Length--;
+            }
+        }
+        else if (!char.IsControl(key.KeyChar))
+        {
+            builder.Append(key.KeyChar);
+        }
+    }
+
+    Console.Error.WriteLine();
+    return builder.ToString();
+}
+
+/// <summary>Reads the licence description: camelCase LicenseData properties, dates as yyyy-MM-dd, custom data as hex.</summary>
+internal static class LicenseJson
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+    };
+
+    public static LicenseData Read(string json)
+    {
+        var d = JsonSerializer.Deserialize<Dto>(json, Options) ?? throw new JsonException("empty document");
+        return new LicenseData
+        {
+            IsEvaluation = d.IsEvaluation,
+            ProductId = d.ProductId,
+            LicenseTypeId = d.LicenseTypeId,
+            LicenseId = d.LicenseId,
+            IssueDate = Date(d.IssueDate) ?? default,
+            Seats = d.Seats,
+            Features = d.Features,
+            LicenseeName = d.LicenseeName ?? string.Empty,
+            ExpirationDate = Date(d.ExpirationDate),
+            CooldownDays = d.CooldownDays,
+            UpdateEligibilityEndDate = Date(d.UpdateEligibilityEndDate),
+            EligibleReleaseDateLimit = Date(d.EligibleReleaseDateLimit),
+            MinimumMajorVersion = d.MinimumMajorVersion,
+            MajorVersionLimit = d.MajorVersionLimit,
+            OrderInformation = d.OrderInformation,
+            CustomData = d.CustomData is null ? null : Convert.FromHexString(d.CustomData),
+        };
+    }
+
+    private static DateOnly? Date(string? text) =>
+        text is null ? null : DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private sealed record Dto
+    {
+        public bool IsEvaluation { get; init; }
+
+        public int ProductId { get; init; }
+
+        public int LicenseTypeId { get; init; }
+
+        public ulong LicenseId { get; init; }
+
+        public string? IssueDate { get; init; }
+
+        public int Seats { get; init; }
+
+        public ulong Features { get; init; }
+
+        public string? LicenseeName { get; init; }
+
+        public string? ExpirationDate { get; init; }
+
+        public int? CooldownDays { get; init; }
+
+        public string? UpdateEligibilityEndDate { get; init; }
+
+        public string? EligibleReleaseDateLimit { get; init; }
+
+        public int? MinimumMajorVersion { get; init; }
+
+        public int? MajorVersionLimit { get; init; }
+
+        public string? OrderInformation { get; init; }
+
+        public string? CustomData { get; init; }
+    }
+}
