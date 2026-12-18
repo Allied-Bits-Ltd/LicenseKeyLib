@@ -1,6 +1,6 @@
 # AlliedBits.LicenseKeyLib: design
 
-Status: approved 2026-12-18. This document records the design as approved; the normative format specification will live in its own document.
+Status: approved 2026-12-18 and implemented. This document records the design as approved. The normative specification of the format and the validation rules is [format.md](format.md); where the two differ, format.md wins.
 
 ## 1. Intent
 
@@ -344,7 +344,8 @@ Typical Allied Bits key (embedded P-256 signer, P-384 root): about 650 bytes, ab
     caller and passed to `FromCertificate`).
   - `FromPkcs12File(path, password)`: `X509CertificateLoader.LoadPkcs12CollectionFromFile` with default loader limits
     and `EphemeralKeySet` (not on macOS, where the default is used); the certificate with the private key is the
-    signer, other non-self-signed CA certificates in the file are embedded.
+    signer, and the CA certificates embedded are those on the issuer path from the signer, up to but excluding the
+    self-signed root (other certificates in the file are ignored).
   - Disposable; it disposes what it owns.
 - Passwords and keys never appear in exceptions, logs or test output.
 - Signing is synchronous. `ILicenseSigner` lets later HSM or cloud KMS signers plug in without format changes.
