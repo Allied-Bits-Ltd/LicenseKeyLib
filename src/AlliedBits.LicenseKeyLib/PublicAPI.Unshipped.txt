@@ -141,3 +141,37 @@ AlliedBits.LicenseKeyLib.LicenseValidationResult.LicenseId.get -> ulong?
 AlliedBits.LicenseKeyLib.LicenseValidationResult.SignerThumbprint.get -> string?
 AlliedBits.LicenseKeyLib.LicenseValidationResult.Status.get -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
 override AlliedBits.LicenseKeyLib.LicenseValidationResult.ToString() -> string!
+AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.Active = 1 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.Expired = 3 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.GracePeriod = 2 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.Perpetual = 0 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.BelowMinimumMajorVersion = 1 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.MajorVersionLimitReached = 2 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.None = 0 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.ReleasedAfterDateLimit = 4 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.LicenseEvaluationContext() -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.MajorVersion.get -> int
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.MajorVersion.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ProductId.get -> int
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ProductId.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ReleaseDate.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ReleaseDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.TimeProvider.get -> System.TimeProvider!
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.TimeProvider.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluation
+AlliedBits.LicenseKeyLib.LicenseEvaluation.CanRun.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.ClockBehind.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.DaysLeft.get -> int?
+AlliedBits.LicenseKeyLib.LicenseEvaluation.EffectiveToday.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseEvaluation.GracePeriodLastDay.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseEvaluation.IsUpdateEligible.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.IsVersionCovered.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.LocalToday.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseEvaluation.ProductMatches.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.Term.get -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseEvaluation.VersionFailures.get -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+static AlliedBits.LicenseKeyLib.LicenseEvaluator.Evaluate(AlliedBits.LicenseKeyLib.AuthenticLicense! license, AlliedBits.LicenseKeyLib.LicenseEvaluationContext! context) -> AlliedBits.LicenseKeyLib.LicenseEvaluation!
+AlliedBits.LicenseKeyLib.LicenseEvaluator
