@@ -137,7 +137,8 @@ The library does not log and has no logging dependency. Products log through the
 - Do not log licence contents of a key that is not authentic; there are none in the result, and the key's bytes are
   untrusted.
 - Licensee names and order information are personal or commercial data: log them only where the product's privacy
-  rules allow it.
+  rules allow it. `LicenseData.ToString()` leaves them out: it prints identifiers, dates as `yyyy-MM-dd`, counts and
+  lengths only (`LicenseeName = 12 chars`), the same in every culture.
 
 Products localize by **status**, not by detail code: map each `LicenseValidationStatus` to a message in the product's
 translation system, and show the detail code, if at all, as a diagnostic value (for support staff). Detail codes are

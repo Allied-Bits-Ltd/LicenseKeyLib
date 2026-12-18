@@ -1,6 +1,7 @@
 // Copyright (c) Allied Bits Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text;
 
 namespace AlliedBits.LicenseKeyLib;
@@ -66,14 +67,14 @@ public sealed record LicenseExtension
 
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("FieldNumber = ").Append(FieldNumber);
+        builder.Append("FieldNumber = ").Append(FieldNumber.ToString(CultureInfo.InvariantCulture));
         if (IsBytes)
         {
-            builder.Append(", Bytes = ").Append(_bytes.Length).Append(" bytes");
+            builder.Append(", Bytes = ").Append(_bytes.Length.ToString(CultureInfo.InvariantCulture)).Append(" bytes");
         }
         else
         {
-            builder.Append(", Value = ").Append(Value);
+            builder.Append(", Value = ").Append(Value.ToString(CultureInfo.InvariantCulture));
         }
 
         return true;

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text;
 
 namespace AlliedBits.LicenseKeyLib;
@@ -168,24 +169,25 @@ public sealed record LicenseData
     private static bool SameBytes(byte[]? a, byte[]? b) =>
         a is null ? b is null : b is not null && a.AsSpan().SequenceEqual(b);
 
-    // Byte contents are printed only as lengths: later keys may carry product data that must not reach logs.
+    // For logs: identifiers, invariant ISO dates, counts and lengths only. The licensee name and the order information
+    // are personal or commercial data, and byte contents may carry product data, so only their lengths are printed.
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append("IsEvaluation = ").Append(IsEvaluation);
-        builder.Append(", ProductId = ").Append(ProductId);
-        builder.Append(", LicenseTypeId = ").Append(LicenseTypeId);
-        builder.Append(", LicenseId = ").Append(LicenseId);
-        builder.Append(", IssueDate = ").Append(IssueDate);
-        builder.Append(", Seats = ").Append(Seats);
-        builder.Append(", Features = ").Append(Features);
-        builder.Append(", LicenseeName = ").Append(LicenseeName);
-        builder.Append(", ExpirationDate = ").Append(ExpirationDate);
-        builder.Append(", CooldownDays = ").Append(CooldownDays);
-        builder.Append(", UpdateEligibilityEndDate = ").Append(UpdateEligibilityEndDate);
-        builder.Append(", EligibleReleaseDateLimit = ").Append(EligibleReleaseDateLimit);
-        builder.Append(", MinimumMajorVersion = ").Append(MinimumMajorVersion);
-        builder.Append(", MajorVersionLimit = ").Append(MajorVersionLimit);
-        builder.Append(", OrderInformation = ").Append(OrderInformation);
+        builder.Append(", ProductId = ").Append(Number(ProductId));
+        builder.Append(", LicenseTypeId = ").Append(Number(LicenseTypeId));
+        builder.Append(", LicenseId = ").Append(LicenseId.ToString(CultureInfo.InvariantCulture));
+        builder.Append(", IssueDate = ").Append(Date(IssueDate));
+        builder.Append(", Seats = ").Append(Number(Seats));
+        builder.Append(", Features = ").Append(Features.ToString(CultureInfo.InvariantCulture));
+        builder.Append(", LicenseeName = ").Append(Length(LicenseeName));
+        builder.Append(", ExpirationDate = ").Append(Date(ExpirationDate));
+        builder.Append(", CooldownDays = ").Append(Number(CooldownDays));
+        builder.Append(", UpdateEligibilityEndDate = ").Append(Date(UpdateEligibilityEndDate));
+        builder.Append(", EligibleReleaseDateLimit = ").Append(Date(EligibleReleaseDateLimit));
+        builder.Append(", MinimumMajorVersion = ").Append(Number(MinimumMajorVersion));
+        builder.Append(", MajorVersionLimit = ").Append(Number(MajorVersionLimit));
+        builder.Append(", OrderInformation = ").Append(Length(OrderInformation));
         builder.Append(", CustomData = ");
         if (_customData is null)
         {
@@ -193,7 +195,7 @@ public sealed record LicenseData
         }
         else
         {
-            builder.Append(_customData.Length).Append(" bytes");
+            builder.Append(_customData.Length.ToString(CultureInfo.InvariantCulture)).Append(" bytes");
         }
 
         builder.Append(", Extensions = [");
@@ -211,5 +213,11 @@ public sealed record LicenseData
 
         builder.Append(']');
         return true;
+
+        static string Number(int? value) => value is { } v ? v.ToString(CultureInfo.InvariantCulture) : "(none)";
+
+        static string Date(DateOnly? value) => value is { } v ? v.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "(none)";
+
+        static string Length(string? value) => value is null ? "(none)" : value.Length.ToString(CultureInfo.InvariantCulture) + " chars";
     }
 }

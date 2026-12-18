@@ -1,6 +1,8 @@
 // Copyright (c) Allied Bits Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
+
 namespace AlliedBits.LicenseKeyLib.Tests.Model;
 
 public class LicenseDataRulesTests
@@ -156,5 +158,40 @@ public class LicenseDataRulesTests
         var ext = new LicenseExtension(9, new byte[] { 0x12, 0x34 }).ToString();
         Assert.Contains("2 bytes", ext);
         Assert.DoesNotContain("52", ext);
+    }
+
+    [Fact]
+    public void ToString_prints_no_licensee_name_or_order_information_and_formats_invariantly()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            // A culture with its own calendar, digits and minus sign: nothing of it may show.
+            CultureInfo.CurrentCulture = new CultureInfo("ar-SA");
+            var data = Baseline() with
+            {
+                Seats = -1,
+                LicenseeName = "Jane Example",
+                OrderInformation = "Order 2026-0042 for Jane",
+                ExpirationDate = new DateOnly(2036, 12, 31),
+                CooldownDays = 30,
+            };
+            var text = data.ToString();
+            Assert.DoesNotContain("Jane", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Order 2026", text, StringComparison.Ordinal);
+            Assert.Contains("LicenseeName = 12 chars", text, StringComparison.Ordinal);
+            Assert.Contains("OrderInformation = 24 chars", text, StringComparison.Ordinal);
+            Assert.Contains("IssueDate = 2027-01-10", text, StringComparison.Ordinal);
+            Assert.Contains("ExpirationDate = 2036-12-31", text, StringComparison.Ordinal);
+            Assert.Contains("Seats = -1,", text, StringComparison.Ordinal);
+            Assert.Contains("LicenseId = 42,", text, StringComparison.Ordinal);
+            Assert.Contains("CooldownDays = 30,", text, StringComparison.Ordinal);
+            Assert.Contains("UpdateEligibilityEndDate = (none)", text, StringComparison.Ordinal);
+            Assert.Contains("OrderInformation = (none)", (Baseline() with { }).ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 }
