@@ -11,3 +11,16 @@ static AlliedBits.LicenseKeyLib.LicenseKeyText.Encode(System.ReadOnlySpan<byte> 
 static AlliedBits.LicenseKeyLib.LicenseKeyText.TryDecode(System.ReadOnlySpan<char> text, out byte[]? data, out string? error) -> bool
 static AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.Grouped.get -> AlliedBits.LicenseKeyLib.LicenseKeyTextFormat!
 static AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.SingleLine.get -> AlliedBits.LicenseKeyLib.LicenseKeyTextFormat!
+AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Authentic = 0 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Corrupted = 1 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Malformed = 2 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.UnsupportedFormatVersion = 3 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.UnsupportedAlgorithm = 4 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerNotFound = 5 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignatureInvalid = 6 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.UnsupportedCriticalField = 7 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.ChainUntrusted = 8 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerNotAuthorized = 9 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerDistrusted = 10 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Revoked = 11 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
