@@ -223,6 +223,35 @@ public sealed class ChainValidatorTests
     }
 
     [Fact]
+    public void Intermediate_key_usage_without_key_cert_sign_is_not_authorized()
+    {
+        AssertRefused(ValidateUnderCraftedIntermediate(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.CrlSign), LicenseValidationStatus.SignerNotAuthorized, "ca-key-usage");
+    }
+
+    [Fact]
+    public void Intermediate_without_key_usage_is_not_authorized()
+    {
+        AssertRefused(ValidateUnderCraftedIntermediate(intermediateUsage: null), LicenseValidationStatus.SignerNotAuthorized, "ca-key-usage");
+    }
+
+    [Fact]
+    public void Crafted_intermediate_with_key_cert_sign_is_accepted()
+    {
+        Assert.Null(ValidateUnderCraftedIntermediate(X509KeyUsageFlags.KeyCertSign));
+    }
+
+    private static CodecError? ValidateUnderCraftedIntermediate(X509KeyUsageFlags? intermediateUsage)
+    {
+        using var rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        using var intermediateKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var signerKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var root = Crafted.Root(rootKey, pathLength: null, X509KeyUsageFlags.KeyCertSign, eku: null);
+        using var intermediate = Crafted.Ca(intermediateKey, root, rootKey, intermediateUsage);
+        using var signer = Crafted.Signer(signerKey, intermediate, intermediateKey);
+        return Validate(signer, [intermediate], Policy(root), Today);
+    }
+
+    [Fact]
     public void Pinned_test_root_used_as_the_signer_is_refused()
     {
         using var pki = TestPki.Create();
@@ -326,11 +355,16 @@ public sealed class ChainValidatorTests
             return X509CertificateLoader.LoadCertificate(full.RawData);
         }
 
-        public static X509Certificate2 Ca(ECDsa key, X509Certificate2 issuer, ECDsa issuerKey)
+        // usage: the key usage extension's flags, or null for no key usage extension.
+        public static X509Certificate2 Ca(ECDsa key, X509Certificate2 issuer, ECDsa issuerKey, X509KeyUsageFlags? usage = X509KeyUsageFlags.KeyCertSign)
         {
             var request = new CertificateRequest("CN=Crafted Intermediate", key, HashAlgorithmName.SHA256);
             request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
-            request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
+            if (usage is not null)
+            {
+                request.CertificateExtensions.Add(new X509KeyUsageExtension(usage.Value, true));
+            }
+
             return Issue(request, issuer, issuerKey);
         }
 
