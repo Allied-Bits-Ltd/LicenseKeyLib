@@ -68,7 +68,7 @@ identifiers the result carries.
 | 4 | Signer: embedded certificates load and none is self-issued; or the referenced ID matches a policy signer. The signer's key fits the suite. | `Malformed`, `SignerNotFound`, `UnsupportedAlgorithm` | `Status`, `Detail` |
 | 5 | The signature verifies over the signed data. | `SignatureInvalid` (or `Malformed` `truncated`) | `Status`, `Detail` |
 | 6 | Strict body parsing. | `Malformed`, `UnsupportedCriticalField` | + `SignerThumbprint` |
-| 7 | Chain to a pinned root, validity at the issue date, no certificate that includes an extension twice (`duplicate-extension`), signer and CA authorization. | `ChainUntrusted`, `SignerNotAuthorized` | + `LicenseId` |
+| 7 | No signer or CA certificate of the key that includes an extension twice (`duplicate-extension`, checked before the path is built), then chain to a pinned root, validity at the issue date, signer and CA authorization. | `ChainUntrusted`, `SignerNotAuthorized` | + `LicenseId` |
 | 8 | Distrust list, then revoked licence IDs. | `SignerDistrusted`, `Revoked` | + `LicenseId` |
 | 9 | All checks passed. | `Authentic` | + `License`; `Detail` is empty |
 

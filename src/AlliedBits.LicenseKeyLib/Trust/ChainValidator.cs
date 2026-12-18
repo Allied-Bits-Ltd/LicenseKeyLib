@@ -69,6 +69,15 @@ internal static class ChainValidator
         List<X509Certificate2>? chain = null;
         try
         {
+            // Some platforms (OpenSSL) refuse a certificate with a repeated extension while building the path, which
+            // would report no-chain; the certificates we were given are therefore checked first, on every platform.
+            // The check after the build still covers certificates the platform adds itself.
+            if (HasDuplicateExtension(signer) || HasAnyDuplicateExtension(extraCertificates))
+            {
+                error = NotAuthorized("duplicate-extension");
+                return false;
+            }
+
             if (!TryBuild(signer, extraCertificates, policy, out chain, out error))
             {
                 return false;
@@ -298,6 +307,19 @@ internal static class ChainValidator
         }
 
         return null;
+    }
+
+    private static bool HasAnyDuplicateExtension(IReadOnlyList<X509Certificate2> certificates)
+    {
+        foreach (var certificate in certificates)
+        {
+            if (HasDuplicateExtension(certificate))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether the certificate carries two extensions with the same OID.</summary>

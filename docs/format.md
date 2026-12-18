@@ -381,7 +381,10 @@ checked. The validator processes a key in this order and stops at the first fail
    body has been read are the tighter ranges of cooldown days (1–3650) and of the major version limit (≥ 1) and the
    combination rules of section 6.3 checked. So a body with an unknown critical field after a cooldown of 0 reports
    `UnsupportedCriticalField`, not `out-of-range:cooldown-days`.
-6. **Chain.** Build a certification path from the signer to a pinned root. A conforming validator MUST be able to
+6. **Chain.** Before building the path, check that neither the signer's certificate nor any CA certificate of the key
+   (or of the candidate, in referenced mode) includes an extension more than once (rule 5 below):
+   `SignerNotAuthorized`. This comes first, so that a platform that refuses such a certificate while building the path
+   gives the same result as one that does not. Then build a certification path from the signer to a pinned root. A conforming validator MUST be able to
    build the path from the key's embedded CA certificates (or, in referenced mode, the candidate's CA certificates
    from the policy) alone, and MUST NOT require any other certificate. Then check, the same way on every platform:
    1. the path is sound: every certificate's signature verifies with its issuer's key, every certificate's issuer
@@ -412,9 +415,10 @@ checked. The validator processes a key in this order and stops at the first fail
    Note on this library: on Windows, the operating system's chain engine may additionally obtain intermediate
    certificates from the operating system's stores. That can never create trust, because the last element of the
    path must still equal a pinned root byte for byte and pass the checks above; but an entry in the Windows Disallowed
-   store may make a valid key fail with `ChainUntrusted` `no-chain` on that machine. A platform chain engine that
-   itself refuses a certificate with a repeated extension while building the path makes such a key fail with
-   `ChainUntrusted` `no-chain` instead of `SignerNotAuthorized` `duplicate-extension`; the key is refused either way.
+   store may make a valid key fail with `ChainUntrusted` `no-chain` on that machine. Because some platform chain
+   engines (OpenSSL) refuse a certificate with a repeated extension while building the path, this library checks
+   the signer certificate and the CA certificates it was given for a repeated extension (rule 5) before it builds
+   the path, and again on the built path.
 7. **Distrust and revocation.** If any certificate in the path (signer, CA or root) has a SubjectPublicKeyInfo whose
    SHA-256 is on the policy's distrust list, and the entry refuses this licence (no cut-off date, or issue date on or
    after the cut-off, and the licence ID is not on the entry's allow-list): `SignerDistrusted`. If the licence ID is
