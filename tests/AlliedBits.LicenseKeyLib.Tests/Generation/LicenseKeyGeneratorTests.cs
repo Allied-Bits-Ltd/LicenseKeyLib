@@ -278,6 +278,75 @@ public class LicenseKeyGeneratorTests
     }
 
     [Fact]
+    public void The_validity_has_no_tolerance_on_either_side()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var pki = TestPki.Create(new TestPkiOptions(SignerNotBefore: now.AddDays(-10), SignerNotAfter: now.AddDays(10)));
+        using var signer = NewSigner(pki);
+        var generator = new LicenseKeyGenerator(signer, new LicenseKeyGeneratorOptions { SignerEku = TestPki.Eku });
+        var notBefore = DateOnly.FromDateTime(pki.Signer.NotBefore.ToUniversalTime());
+        var notAfter = DateOnly.FromDateTime(pki.Signer.NotAfter.ToUniversalTime());
+
+        var late = Assert.Throws<InvalidOperationException>(() => generator.GenerateBinary(Basic() with { IssueDate = notAfter.AddDays(1) }));
+        var early = Assert.Throws<InvalidOperationException>(() => generator.GenerateBinary(Basic() with { IssueDate = notBefore.AddDays(-1) }));
+        Assert.Equal("signer-not-valid-at-issue-date", Code(late));
+        Assert.Equal("signer-not-valid-at-issue-date", Code(early));
+    }
+
+    [Fact]
+    public void No_signature_is_produced_for_a_refused_signer()
+    {
+        using var noEkuPki = TestPki.Create(new TestPkiOptions(SignerEku: false));
+        using var noEku = new CountingSigner(NewSigner(noEkuPki));
+        Assert.Throws<InvalidOperationException>(() => new LicenseKeyGenerator(noEku, Options(noEkuPki)).GenerateBinary(Basic()));
+        Assert.Equal(0, noEku.SignCalls);
+
+        using var expiredPki = TestPki.Create(new TestPkiOptions(SignerNotAfter: DateTimeOffset.UtcNow.AddDays(10)));
+        using var expired = new CountingSigner(NewSigner(expiredPki));
+        Assert.Throws<InvalidOperationException>(() => new LicenseKeyGenerator(expired, Options(expiredPki)).GenerateBinary(Basic() with { IssueDate = Today.AddDays(30) }));
+        Assert.Equal(0, expired.SignCalls);
+
+        using var okPki = TestPki.Create();
+        using var ok = new CountingSigner(NewSigner(okPki));
+        new LicenseKeyGenerator(ok, Options(okPki)).GenerateBinary(Basic());
+        Assert.Equal(1, ok.SignCalls);
+    }
+
+    [Fact]
+    public void Referenced_keys_carry_no_certificates()
+    {
+        using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1));
+        using var signer = NewSigner(pki);
+        var embedded = new LicenseKeyGenerator(signer, Options(pki, SignerMode.Embedded)).GenerateBinary(Basic());
+        var referenced = new LicenseKeyGenerator(signer, Options(pki, SignerMode.Referenced)).GenerateBinary(Basic());
+
+        Assert.Equal((byte)SignerMode.Embedded, embedded[5]);
+        Assert.Equal((byte)SignerMode.Referenced, referenced[5]);
+        var certificates = pki.Intermediates[0].RawData.Length;
+        Assert.True(embedded.Length - referenced.Length >= certificates);
+        Assert.DoesNotContain(true, Enumerable.Range(0, referenced.Length - 8).Select(i => referenced.AsSpan(i, 8).SequenceEqual(pki.Intermediates[0].RawData.AsSpan(0, 8))));
+    }
+
+    private sealed class CountingSigner(ILicenseSigner inner) : ILicenseSigner, IDisposable
+    {
+        public int SignCalls { get; private set; }
+
+        public X509Certificate2 Certificate => inner.Certificate;
+
+        public IReadOnlyList<X509Certificate2> CaCertificates => inner.CaCertificates;
+
+        public SignatureSuite Suite => inner.Suite;
+
+        public byte[] Sign(ReadOnlySpan<byte> data)
+        {
+            SignCalls++;
+            return inner.Sign(data);
+        }
+
+        public void Dispose() => (inner as IDisposable)?.Dispose();
+    }
+
+    [Fact]
     public void A_self_check_policy_that_does_not_pin_the_root_fails()
     {
         using var pki = TestPki.Create();

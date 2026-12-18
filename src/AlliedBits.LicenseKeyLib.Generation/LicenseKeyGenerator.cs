@@ -120,6 +120,7 @@ public sealed class LicenseKeyGenerator
                     "self-check-failed:" + result.Status.ToString() + ":" + result.Detail);
             }
 
+            // Defensive: unreachable unless the core codec is asymmetric (reads back other data than it wrote).
             if (result.License is null || !result.License.Data.Equals(normalized))
             {
                 throw new InvalidOperationException(
@@ -168,6 +169,7 @@ public sealed class LicenseKeyGenerator
         return notBefore <= issueDate && issueDate <= notAfter;
     }
 
+    // The same rule as LicenseTrustPolicyBuilder.RequireSignerEku (IsValidOid); keep the two in step.
     private static bool IsValidOid(string? oid)
     {
         if (oid is null)
