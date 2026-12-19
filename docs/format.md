@@ -403,8 +403,8 @@ checked. The validator processes a key in this order and stops at the first fail
    6. every certificate in the path, root included, meets the minimum algorithm strength: `SignerNotAuthorized`
       `weak-algorithm`. Its signature algorithm (both the one in the certificate and the one inside the
       TBSCertificate) MUST be sha256WithRSAEncryption, sha384WithRSAEncryption, sha512WithRSAEncryption, RSASSA-PSS
-      whose hash is SHA-256, SHA-384 or SHA-512 and whose MGF1 uses the same hash, with a salt length (when present)
-      equal to the hash length, a trailer field (when present) of 1 and nothing else in the parameters (absent PSS
+      whose hash is SHA-256, SHA-384 or SHA-512 and whose MGF1 uses the same hash, with a salt length that is present
+      (its default, 20, is refused) and equal to the hash length, a trailer field (when present) of 1 and nothing else in the parameters (absent PSS
       parameters mean SHA-1 and are refused), or ecdsa-with-SHA256, -SHA384 or -SHA512. MD5, SHA-1, SHA-224 and every other or unknown signature
       algorithm are refused. Its public key MUST be an RSA key (rsaEncryption) of at least 2048 bits or an EC key on
       P-256, P-384 or P-521; every other key type and curve is refused. The self-signature of a pinned root counts too.

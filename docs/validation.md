@@ -93,7 +93,8 @@ the same minimum on every platform ([format.md, section 11](format.md#11-validat
 with `SignerNotAuthorized` `weak-algorithm`, and the policy builder refuses such a root with `weak-algorithm`:
 
 - **Certificate signatures:** SHA-256, SHA-384 or SHA-512 with RSA PKCS#1 v1.5, RSA-PSS (MGF1 with the same hash,
-  salt length equal to the hash length when present) or ECDSA. MD5, SHA-1, SHA-224 and unknown algorithms are refused; the self-signature of a root counts too.
+  salt length present and equal to the hash length) or ECDSA. MD5, SHA-1, SHA-224 and unknown algorithms are
+  refused; the self-signature of a root counts too.
 - **Keys:** RSA of at least 2048 bits, or EC on P-256, P-384 or P-521. Other curves (secp256k1, Brainpool) and other
   key types are refused.
 

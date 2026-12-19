@@ -128,8 +128,8 @@ internal static class AlgorithmStrength
 
     // RSASSA-PSS-params ::= SEQUENCE { hashAlgorithm [0] DEFAULT sha1, maskGenAlgorithm [1] DEFAULT mgf1SHA1,
     // saltLength [2] DEFAULT 20, trailerField [3] DEFAULT 1 } (RFC 4055). The hash must be SHA-256 or stronger, so an
-    // absent hash (the SHA-1 default) is weak; MGF1 must use the same hash, the salt length (when present) must be the
-    // hash length and the trailer field (when present) must be 1. Platforms disagree about other combinations, so they
+    // absent hash (the SHA-1 default) is weak; MGF1 must use the same hash, the salt length must be present (its default,
+    // 20, never equals a permitted hash length) and equal the hash length, and the trailer field (when present) must be 1. Platforms disagree about other combinations, so they
     // are refused, as is anything after the last field.
     private static bool IsStrongPss(AsnReader identifier)
     {
@@ -169,13 +169,15 @@ internal static class AlgorithmStrength
             return false;
         }
 
-        if (parameters.HasData && parameters.PeekTag().HasSameClassAndValue(SaltLengthTag))
+        if (!parameters.HasData || !parameters.PeekTag().HasSameClassAndValue(SaltLengthTag))
         {
-            var saltField = parameters.ReadSequence(SaltLengthTag);
-            if (!saltField.TryReadInt32(out var salt) || saltField.HasData || salt != HashLength(hash))
-            {
-                return false;
-            }
+            return false;
+        }
+
+        var saltField = parameters.ReadSequence(SaltLengthTag);
+        if (!saltField.TryReadInt32(out var salt) || saltField.HasData || salt != HashLength(hash))
+        {
+            return false;
         }
 
         if (parameters.HasData && parameters.PeekTag().HasSameClassAndValue(TrailerFieldTag))
