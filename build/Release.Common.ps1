@@ -59,7 +59,8 @@ function Find-SnExe {
     if (-not $pf) { return $null }
     $candidates = Get-ChildItem "$pf\Microsoft SDKs\Windows\*\bin\NETFX * Tools\x64\sn.exe", "$pf\Microsoft SDKs\Windows\*\bin\NETFX * Tools\sn.exe" -ErrorAction SilentlyContinue |
         Sort-Object FullName -Descending | Select-Object -First 1
-    return $candidates?.FullName
+    if ($candidates) { return $candidates.FullName }
+    return $null
 }
 
 # A problem with the strong-name signature of an assembly (full verification with sn.exe -vf), or $null when it is valid.

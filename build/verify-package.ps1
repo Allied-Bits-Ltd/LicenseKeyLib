@@ -243,7 +243,7 @@ try {
                 }
                 if ($FullStrongName) {
                     $dir = $pe.PEHeaders.CorHeader.StrongNameSignatureDirectory
-                    $blob = if ($dir.Size -gt 0) { $pe.GetSectionData($dir.RelativeVirtualAddress).GetContent($dir.Size) } else { @() }
+                    $blob = if ($dir.Size -gt 0) { $pe.GetSectionData($dir.RelativeVirtualAddress).GetContent(0, $dir.Size) } else { @() }
                     if (@($blob | Where-Object { $_ -ne 0 }).Count -eq 0) { Add-Failure "$label is only public-signed: its strong-name signature is empty (build with -p:LicenseKeyLibKeyFile)" }
                 }
             } finally { $pe.Dispose(); $stream.Dispose() }
