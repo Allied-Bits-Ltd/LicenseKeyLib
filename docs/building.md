@@ -5,7 +5,9 @@
 - The .NET SDK pinned in `global.json` (11.0.100, rolling forward to later feature bands of 11.0). The library and its
   tests target `net10.0` and `net11.0`; the samples and the fuzzer target `net10.0`. Running the `net10.0` tests needs
   the .NET 10 runtime as well.
-- PowerShell 7, only to create the strong-name key (once, by the owner).
+- PowerShell 7, only for the scripts in `build/`: creating the strong-name key (once, by the owner) and releasing.
+  A release also needs Windows with `sn.exe` (the .NET Framework developer pack or the Windows SDK tools) and the
+  owner's code-signing setup (see [Releasing](#releasing)).
 - A POSIX shell (Git for Windows bash on Windows) for the leak-check scripts.
 - OpenSSL 3, only to follow [pki-openssl.md](pki-openssl.md).
 
@@ -20,7 +22,7 @@
 | `samples/` | A sample issuing tool and a sample checker ([samples/README.md](../samples/README.md)). |
 | `testvectors/` | Frozen compatibility vectors ([testvectors/README.md](../testvectors/README.md)). |
 | `docs/` | This documentation. |
-| `build/` | The public strong-name key and the script that creates the key pair. |
+| `build/` | The public strong-name key, the script that creates the key pair, and the release scripts ([Releasing](#releasing)). |
 | `tools/` | Leak-check scripts and git hooks. |
 
 ## Build and test
@@ -37,8 +39,10 @@ dotnet test --solution AlliedBits.LicenseKeyLib.slnx
   and builds with `CI=true` also set `ContinuousIntegrationBuild`, which maps the source paths to `/_/`, so that no
   local path of the build machine ends up in the assemblies or the symbols. Debug builds keep the local paths for
   debugging.
-- The .NET SDK adds SourceLink information to the symbols when the clone has a GitHub remote (`origin`); build
-  releases from such a clone.
+- The .NET SDK adds SourceLink information to the symbols from a git remote of the clone (`origin` unless told
+  otherwise), and it understands a GitHub URL only. Release builds must link to the public repository, even when
+  `origin` is a private server; `build/release.ps1` therefore finds the remote that has the repository's GitHub URL
+  and builds with `-p:GitRepositoryRemoteName=<that remote>` ([Releasing](#releasing)).
 - One test class: `dotnet test --project tests/AlliedBits.LicenseKeyLib.Tests --filter-class "<full class name>"`.
 - Package versions are managed centrally in `Directory.Packages.props` and pinned.
 
@@ -85,7 +89,8 @@ The assemblies are strong-named with an RSA key pair owned by Allied Bits.
 - The **public** half is committed: `build/LicenseKeyLib.public.snk` and `build/LicenseKeyLib.publickey.props`
   (used by the `InternalsVisibleTo` entries of the test projects). Ordinary builds **public-sign** with it: the
   assemblies have the release identity, but are not signed. That is enough for development and tests.
-- The **private** key pair never enters the repository. Release builds pass it explicitly:
+- The **private** key pair never enters the repository. Release builds pass it explicitly; `build/release.ps1` does
+  this with the checks described in [Releasing](#releasing). By hand:
 
   ```sh
   dotnet pack AlliedBits.LicenseKeyLib.slnx -c Release -p:LicenseKeyLibKeyFile=<path to the private .snk> -o <output folder>
@@ -98,9 +103,87 @@ The assemblies are strong-named with an RSA key pair owned by Allied Bits.
   writes the committed public files. Creating a new key pair changes the assemblies' identity; it is done only
   deliberately (`-Force`). Back the private key up offline.
 
-There is no release script yet. A release is: build and test on Windows, macOS and Linux; run the fuzzer; pack with
-the private key, in Release, from a clone whose `origin` is the GitHub repository; check the packages (below);
-tag the commit.
+## Releasing
+
+A release builds both packages from `main`, from one commit, and publishes them together at one version (the two
+projects must state the same `Version`). Everything runs on the owner's Windows machine; nothing is built or signed in
+CI. Before it:
+
+1. Give the version's entry in `CHANGELOG.md` its date, and merge everything into `main`.
+2. Run the whole test suite on Windows, macOS and Linux, and run the fuzzer ([Fuzzing](#fuzzing)).
+3. Make sure the README links are absolute (the packed README is shown on nuget.org without the repository; a relative
+   link is a warning in `release.ps1` and an error in `publish.ps1`).
+
+Then, in this order:
+
+```powershell
+pwsh build/release.ps1       # tests, signed build, package checks, local tag v<version> and branch release/v<version>
+git push github main         # the symbols' source links point at this commit, so it must be public (use your GitHub remote's name)
+pwsh build/publish.ps1       # checks again, then pushes the packages to nuget.org after you type "publish <version>"
+pwsh build/push-release.ps1  # pushes the tag and the release branch to GitHub (asks first; -DryRun to preview)
+```
+
+| Script | What it does |
+|---|---|
+| `build/release.ps1` | Builds the release packages into `artifacts/release/<version>/`. It refuses to run off `main`, or with uncommitted changes or untracked files (`-Dirty` allows them, and then no branch or tag is made). It finds the GitHub remote, checks that the private key matches `build/LicenseKeyLib.public.snk`, runs `dotnet test --solution AlliedBits.LicenseKeyLib.slnx`, builds both projects in Release with `-p:LicenseKeyLibKeyFile=<key>` and `ContinuousIntegrationBuild`, verifies the full strong-name signature of every assembly with `sn.exe -vf`, signs and packs through `build/sign.ps1` (`-NoSign` only packs), and runs `build/verify-package.ps1`. After a signed run from a clean tree it creates the local branch `release/v<version>` and the tag `v<version>`. It never pushes and never publishes. |
+| `build/verify-package.ps1` | Checks the four package files: exactly the expected contents (assembly, XML documentation, README, `NOTICE`; symbols only in the `.snupkg`), the metadata (id, version, authors, licence expression, copyright, repository, commit), the dependencies (none for `AlliedBits.LicenseKeyLib`; only `AlliedBits.LicenseKeyLib` at the same version for `.Generation`), the public key token of every assembly, with `-FullStrongName` also that the strong-name signature is real and valid, that the symbols' source link maps to the repository's `raw.githubusercontent.com` URL at the package's commit and every source path is mapped (`/_/`), and that no assembly, documentation or symbols file contains this checkout's path or the user's profile folder. Relative README links are a warning, an error with `-RequireAbsoluteReadmeLinks`. It can also be run on any pack output, for example one made with `dotnet pack`. |
+| `build/sign.ps1` | Code-signs through two private commands kept outside the repository (see below), and checks the result. `release.ps1` calls it; `-SelfTest` tests it without a certificate. |
+| `build/publish.ps1` | Uploads the packages to nuget.org. See below. `-DryRun` runs every check and lists what would be pushed, without a key and without uploading. |
+| `build/push-release.ps1` | Pushes the tag and the release branch to the GitHub remote, after checking that both point at the same commit, that the commit is in the remote's `main`, and that both packages are on nuget.org. It never force-pushes. `-Version` pushes the refs of another version. |
+| `build/new-key.ps1`, `build/StrongName.ps1` | Create the strong-name key pair, and the key helpers that the other scripts use. |
+| `build/Release.Common.ps1` | Shared helpers, dot-sourced by the scripts above. |
+
+### The release key
+
+`release.ps1` reads the private key pair from `-KeyFile`, else from `LICENSEKEYLIB_RELEASE_KEY`, else from
+`~/.lockfob/LicenseKeyLib.release.snk`. It derives the public key from the pair, compares it with the committed
+`build/LicenseKeyLib.public.snk`, and stops if they differ, so a wrong key can never produce assemblies with a
+different identity. The key's path is passed to MSBuild, and no script prints key material, only the public key token.
+
+### The GitHub remote and SourceLink
+
+SourceLink writes the URL of a git remote of the clone into the symbols, so that debuggers fetch the sources from
+the right place. A working checkout may have a private server as `origin`; the packages must still link to the public
+repository. The scripts find the remote whose URL is the `RepositoryUrl` of the projects (any name, HTTPS or SSH form)
+and pass its name as `GitRepositoryRemoteName` to the build and to `dotnet pack`. If the clone has no such remote,
+`release.ps1` stops and tells you to add one. `verify-package.ps1` then reads the source link out of each symbols file
+and fails unless it maps `/_/*` to `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/*` of that repository and
+that commit. `publish.ps1` finally checks that the commit is on the GitHub remote's `main` (it fetches that remote),
+because a source link to a commit that is not public leads nowhere.
+
+### Code signing
+
+The actual signing is private and lives outside this repository. `build/sign.ps1` decides what is signed and checks the
+result, but signs nothing itself: it calls two private commands with one file path each.
+
+| Variable | Signs |
+|---|---|
+| `LICENSEKEYLIB_SIGN_PE_CMD` | a PE file (each package's assembly): Authenticode, timestamped |
+| `LICENSEKEYLIB_SIGN_NUGET_CMD` | a `.nupkg`: NuGet author signature, timestamped |
+
+When a variable is not set, the owner's standing commands (`sign_pe.cmd` and `sign_nuget.cmd` in the owner's tools
+folder) are used if they exist. The commands hold the signing setup (certificate, token unlocking, timestamp server)
+and must exit with 0 when the file is signed. `sign.ps1` never handles passwords or key material. Each file gets up to
+5 attempts, and after each attempt the result is checked: a valid, timestamped Authenticode signature by Allied Bits
+Ltd. for the assemblies, and `dotnet nuget verify --all` with an author signature by Allied Bits Ltd. and a timestamp
+for the packages (and for the assemblies inside them). Symbols packages are not signed. `release.ps1` passes `-Require`:
+without the commands it fails, where a plain `sign.ps1` run prints "signing skipped".
+
+### Publishing
+
+`build/publish.ps1` is the only script that talks to nuget.org, and nothing calls it. It uploads only after
+you type the text `publish <version>`; there is no option that skips this. It first runs `verify-package.ps1` in its
+strictest form (`-FullStrongName`, `-RequireAbsoluteReadmeLinks`, the commit of the tag `v<version>`), verifies the
+NuGet signature of both packages, and checks that the commit is on the GitHub remote's `main`. It reads which versions
+nuget.org already has and skips what is there; nuget.org does not allow replacing a version.
+
+The API key is never a command-line argument. The script reads it from the environment variable
+`LICENSEKEYLIB_NUGET_API_KEY`, or asks for it (input hidden) when the variable is not set, and sends it only in the
+`X-NuGet-ApiKey` header of the upload. Create the key on nuget.org with the scope "Push new packages and package
+versions", a glob pattern that covers `AlliedBits.LicenseKeyLib*`, and the owner account that owns the packages; give
+it a short expiry. The script uploads the packages itself (`PUT` of a multipart form, as the NuGet clients do), because
+`dotnet nuget push` takes the key only as an argument. It pushes `AlliedBits.LicenseKeyLib` first, then
+`AlliedBits.LicenseKeyLib.Generation`, each followed by its symbols package.
 
 ## Packages
 
@@ -109,12 +192,12 @@ dotnet pack AlliedBits.LicenseKeyLib.slnx -c Release -o <output folder>
 ```
 
 produces `AlliedBits.LicenseKeyLib.<version>.nupkg` and `AlliedBits.LicenseKeyLib.Generation.<version>.nupkg`, each
-with a `.snupkg` symbol package, and runs package validation. A package holds the assembly, its XML documentation, the
-repository README, the `NOTICE` file and the package metadata (licence expression Apache-2.0, repository URL and commit). Tests,
-samples, vectors and certificates are never packed. Keep the output folder outside the repository, or use
-`artifacts/`, which git ignores. Before publishing, check that no local path is in the assemblies: search the unpacked
-DLLs for the build machine's user-profile folder name and its source folder (for example with `grep -a -c`); both
-counts must be 0.
+with a `.snupkg` symbol package, and runs package validation. This is the unsigned development pack; releases come
+from `build/release.ps1`. A package holds the assembly, its XML documentation, the repository README, the `NOTICE`
+file and the package metadata (licence expression Apache-2.0, repository URL and commit). Tests, samples, vectors and
+certificates are never packed. Keep the output folder outside the repository, or use `artifacts/`, which git ignores.
+`build/verify-package.ps1 -Artifacts <output folder>` checks the result, the absence of local paths in the assemblies
+and symbols included.
 
 ## Leak check
 

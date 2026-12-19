@@ -30,3 +30,9 @@ All notable changes to this project are documented in this file. The format is b
 - Sample issuing tool and checker, and documentation: format specification, validation, generation, certificates,
   integration, trust model, cryptographic design, threat model, OpenSSL PKI, rotation, identifiers and building.
 - Strong-named, deterministic assemblies; NuGet packages with symbol packages and package validation.
+- Release scripts in `build/` ([docs/building.md](docs/building.md#releasing)): `release.ps1` tests, builds with the
+  private strong-name key (checked against the committed public key), signs and packs both packages from a clean
+  `main`; `verify-package.ps1` checks contents, metadata, dependencies, strong-name signature, source link and the
+  absence of local paths; `sign.ps1` calls the owner's private signing commands; `publish.ps1` uploads to nuget.org
+  after an explicit confirmation, with the API key from the environment or a prompt; `push-release.ps1` pushes the
+  release tag and branch to the public repository. SourceLink is bound to the GitHub remote, whatever `origin` is.
