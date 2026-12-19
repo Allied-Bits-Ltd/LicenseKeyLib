@@ -14,7 +14,9 @@ The root is `basicConstraints critical CA:TRUE, pathlen:0` with `keyUsage critic
 `basicConstraints critical CA:FALSE`, `keyUsage critical digitalSignature`, and a **critical** `extendedKeyUsage` that
 holds the licence EKU, plus subject and authority key identifiers. The Allied Bits licence EKU is
 `2.25.188026023633945711327794298033842712523`; an issuer of its own keys uses its own OID, the same one in the
-generator and in the checker (`--eku`). Do not sign certificates with RSA-PSS: macOS refuses such chains.
+generator and in the checker (`--eku`). Do not sign certificates with RSA-PSS: such certificates validate on Windows
+and Linux, but macOS's chain engine refuses them. Use ECDSA (recommended) or RSA PKCS#1 v1.5 with SHA-256 or stronger
+for certificates; licence key signatures with RSA-PSS (suites 4 and 5) are not affected.
 
 The library enforces a minimum strength on every certificate of the chain, the root included: signatures with
 SHA-256, SHA-384 or SHA-512 (never `-sha1` or `-md5`), and RSA keys of at least 2048 bits or EC keys on P-256

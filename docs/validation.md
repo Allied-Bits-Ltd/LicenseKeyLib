@@ -283,5 +283,7 @@ follows:
   strength is checked on the built path too, so such a certificate cannot bring a weak algorithm into it.
 - In invariant globalization mode .NET cannot test Unicode normalization. The validator then skips only the NFC check
   of the licensee name and order information; every other rule still applies.
-- On macOS, certificates signed with RSA-PSS are refused by the platform; use ECDSA (or RSA PKCS#1 v1.5) for
-  certificate signatures ([pki-openssl.md](pki-openssl.md)).
+- Certificates signed with RSA-PSS pass the library's checks and validate on Windows and Linux, but macOS's chain
+  engine refuses them while building the path (`ChainUntrusted` `no-chain`). Sign certificates with ECDSA
+  (recommended) or RSA PKCS#1 v1.5 with SHA-256 or stronger ([pki-openssl.md](pki-openssl.md)). Licence key
+  signatures with RSA-PSS (suites 4 and 5) are not affected.

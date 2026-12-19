@@ -72,7 +72,10 @@ Then the library checks, identically on every platform:
    check would see differs between platforms;
 5. every certificate in the path, root included, is signed with SHA-256 or stronger (RSA PKCS#1 v1.5, RSA-PSS or
    ECDSA) and has an RSA key of at least 2048 bits or an EC key on P-256, P-384 or P-521 (`weak-algorithm`), because
-   the platforms disagree about which algorithms are too weak;
+   the platforms disagree about which algorithms are too weak. Certificates signed with RSA-PSS meet the minimum and
+   validate on Windows and Linux, but macOS's chain engine refuses them (`ChainUntrusted` `no-chain`); sign
+   certificates with ECDSA (recommended) or RSA PKCS#1 v1.5 with SHA-256 or stronger. Licence key signatures with
+   RSA-PSS (suites 4 and 5) are not affected;
 6. the signer lists the required EKU (anyExtendedKeyUsage does not count), has digitalSignature when a key usage
    extension is present, and is not a CA;
 7. every CA certificate below the root has CA basic constraints, keyCertSign, and either no EKU extension or one with

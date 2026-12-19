@@ -139,7 +139,7 @@ public sealed class AlgorithmStrengthTests
         using var root = WeakPki.Root(rootKey, HashAlgorithmName.SHA256);
         using var sha256Signer = WeakPki.Signer(signerKey, root, rootKey, HashAlgorithmName.SHA256);
         using var signer = WeakPki.Resign(sha256Signer, WeakPki.Sha1WithRsaOid, rootKey, HashAlgorithmName.SHA1);
-        Assert.Equal(WeakPki.Sha1WithRsaOid, signer.SignatureAlgorithm.Value);
+        Assert.Equal((WeakPki.Sha1WithRsaOid, WeakPki.Sha1WithRsaOid), SignatureAlgorithmOids(signer));
 
         // Control: the SHA-256 original is accepted.
         Assert.Null(Validate(sha256Signer, [], Policy(root)));
@@ -187,8 +187,10 @@ public sealed class AlgorithmStrengthTests
 
         // Signed with the hash the outer algorithm names.
         using var signer = WeakPki.Resign(sha256Signer, WeakPki.Sha1WithRsaOid, rootKey, outer ? HashAlgorithmName.SHA1 : HashAlgorithmName.SHA256, inner, outer);
-        // .NET reports the algorithm inside the TBSCertificate.
-        Assert.Equal(inner ? WeakPki.Sha1WithRsaOid : WeakPki.Sha256WithRsaOid, signer.SignatureAlgorithm.Value);
+        // Read from the DER: platforms differ in which of the two X509Certificate2.SignatureAlgorithm reports.
+        Assert.Equal(
+            (outer ? WeakPki.Sha1WithRsaOid : WeakPki.Sha256WithRsaOid, inner ? WeakPki.Sha1WithRsaOid : WeakPki.Sha256WithRsaOid),
+            SignatureAlgorithmOids(signer));
         AssertWeak(Validate(signer, [], Policy(root)));
     }
 
@@ -250,15 +252,28 @@ public sealed class AlgorithmStrengthTests
     }
 
     [Fact]
-    public void Rsa_2048_root_signed_with_pss_sha256_is_accepted()
+    public void Rsa_2048_root_signed_with_pss_sha256_is_accepted_where_the_platform_accepts_it()
     {
         using var rootKey = RSA.Create(2048);
         using var signerKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var root = WeakPki.Root(rootKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
         using var signer = WeakPki.Signer(signerKey, root, rootKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
-        Assert.Equal(RsaPssOid, root.SignatureAlgorithm.Value);
-        Assert.Equal(RsaPssOid, signer.SignatureAlgorithm.Value);
-        Assert.Null(Validate(signer, [], Policy(root)));
+        Assert.Equal((RsaPssOid, RsaPssOid), SignatureAlgorithmOids(root));
+        Assert.Equal((RsaPssOid, RsaPssOid), SignatureAlgorithmOids(signer));
+
+        // The library accepts RSA-PSS certificate signatures (the policy builder pins the root on every platform), but
+        // Apple's chain engine refuses RSA-PSS-signed certificates while building the path (documented in validation.md).
+        var error = Validate(signer, [], Policy(root));
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.NotNull(error);
+            Assert.Equal(LicenseValidationStatus.ChainUntrusted, error.Value.Status);
+            Assert.Equal("no-chain", error.Value.Detail);
+        }
+        else
+        {
+            Assert.Null(error);
+        }
     }
 
     [Theory]
@@ -360,6 +375,22 @@ public sealed class AlgorithmStrengthTests
     }
 
     private static string Hex(byte[] bytes) => Convert.ToHexString(bytes);
+
+    // The OIDs of the outer signatureAlgorithm and of the signature field inside the TBSCertificate, read from the DER.
+    private static (string Outer, string Inner) SignatureAlgorithmOids(X509Certificate2 certificate)
+    {
+        var sequence = new AsnReader(certificate.RawData, AsnEncodingRules.DER).ReadSequence();
+        var tbs = sequence.ReadSequence();
+        var outer = sequence.ReadSequence().ReadObjectIdentifier();
+        if (tbs.PeekTag().HasSameClassAndValue(new Asn1Tag(TagClass.ContextSpecific, 0)))
+        {
+            tbs.ReadEncodedValue();
+        }
+
+        tbs.ReadEncodedValue();
+        var inner = tbs.ReadSequence().ReadObjectIdentifier();
+        return (outer, inner);
+    }
 
     private static byte[] Ecdsa(string oid)
     {
