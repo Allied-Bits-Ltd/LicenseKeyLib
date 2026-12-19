@@ -54,7 +54,8 @@ dotnet run --project samples/LicenseKeyCheck -- \
 > `AddRootPem` with a constant) and never loads it from a file that an operator or an attacker could replace
 > (design section 7.1).
 
-`--root` takes a root as DER or PEM (PEM text goes to `AddRootPem`, anything else to `AddRoot` as DER). The exit code
+`--root` takes a root as DER or PEM (PEM text goes to `AddRootPem`, anything else to `AddRoot` as DER); a PEM file
+saved with a UTF-8 byte-order mark is accepted. The exit code
 is 0 for an authentic key and 1 for anything else. Without `--product`, `--major` and `--release` the
 tool only validates; with them it also evaluates the licence for that product, version and release date.
 

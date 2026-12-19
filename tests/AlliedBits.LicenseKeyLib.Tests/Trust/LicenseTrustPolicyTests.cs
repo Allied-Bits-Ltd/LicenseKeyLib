@@ -77,6 +77,47 @@ public sealed class LicenseTrustPolicyTests
     }
 
     [Theory]
+    [InlineData("\uFEFF")]
+    [InlineData("\uFEFF\r\n")]
+    [InlineData("  \t")]
+    [InlineData("\r\n\r\n  ")]
+    [InlineData("\uFEFF  \n")]
+    public void Root_pem_with_a_byte_order_mark_or_leading_whitespace_is_accepted(string prefix)
+    {
+        using var pki = TestPki.Create();
+        var policy = new LicenseTrustPolicyBuilder()
+            .AddRootPem(prefix + pki.Root.ExportCertificatePem())
+            .RequireSignerEku(TestPki.Eku)
+            .Build();
+        Assert.Single(policy.Roots);
+        Assert.True(policy.Roots[0].Span.SequenceEqual(pki.Root.RawData));
+    }
+
+    [Fact]
+    public void Concatenated_root_pem_files_with_byte_order_marks_are_accepted()
+    {
+        using var first = TestPki.Create();
+        using var second = TestPki.Create();
+        var policy = new LicenseTrustPolicyBuilder()
+            .AddRootPem("\uFEFF" + first.Root.ExportCertificatePem() + "\n\uFEFF" + second.Root.ExportCertificatePem())
+            .RequireSignerEku(TestPki.Eku)
+            .Build();
+        Assert.Equal(2, policy.Roots.Count);
+    }
+
+    [Fact]
+    public void Root_pem_decoded_with_its_byte_order_mark_is_accepted()
+    {
+        // What Encoding.UTF8.GetString makes of a file saved as "UTF-8 with BOM".
+        using var pki = TestPki.Create();
+        var bytes = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.ASCII.GetBytes(pki.Root.ExportCertificatePem())).ToArray();
+        var text = System.Text.Encoding.UTF8.GetString(bytes);
+        Assert.Equal('\uFEFF', text[0]);
+        var policy = new LicenseTrustPolicyBuilder().AddRootPem(text).RequireSignerEku(TestPki.Eku).Build();
+        Assert.True(policy.Roots[0].Span.SequenceEqual(pki.Root.RawData));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Root_with_two_basic_constraints_is_refused(bool caFirst)

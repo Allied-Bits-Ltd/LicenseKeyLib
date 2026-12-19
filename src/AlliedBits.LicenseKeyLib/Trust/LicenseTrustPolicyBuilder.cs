@@ -51,14 +51,20 @@ public sealed class LicenseTrustPolicyBuilder
     }
 
     /// <summary>Pins every certificate found in PEM text (one or more CERTIFICATE blocks).</summary>
-    /// <remarks>Each block must decode to exactly one DER-encoded certificate, with no trailing bytes (<c>bad-certificate</c>).</remarks>
+    /// <remarks>
+    /// Each block must decode to exactly one DER-encoded certificate, with no trailing bytes (<c>bad-certificate</c>).
+    /// Text around the blocks is ignored, and so is a byte-order mark (U+FEFF), as text editors put it at the start of a
+    /// file and <see cref="System.Text.Encoding.GetString(byte[])"/> keeps it.
+    /// </remarks>
     /// <param name="pem">The PEM text.</param>
     /// <returns>This builder.</returns>
     public LicenseTrustPolicyBuilder AddRootPem(string pem)
     {
         ArgumentNullException.ThrowIfNull(pem);
         var found = new List<byte[]>();
-        var rest = pem.AsSpan();
+
+        // A byte-order mark directly before "-----BEGIN" hides the block from PemEncoding; it never belongs to PEM.
+        var rest = pem.Replace("\uFEFF", string.Empty, StringComparison.Ordinal).AsSpan();
         while (PemEncoding.TryFind(rest, out var fields))
         {
             if (rest[fields.Label].SequenceEqual("CERTIFICATE"))

@@ -223,7 +223,9 @@ static string DescribeBadArgument(string arg, int position, bool knownValueOptio
 static void AddRootFile(LicenseTrustPolicyBuilder builder, string path)
 {
     var bytes = File.ReadAllBytes(path);
-    var text = Encoding.UTF8.GetString(bytes);
+
+    // Editors such as Notepad save "UTF-8 with BOM"; the byte-order mark would hide a PEM block from TryFind.
+    var text = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
     if (PemEncoding.TryFind(text, out _))
     {
         builder.AddRootPem(text);

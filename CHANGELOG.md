@@ -32,6 +32,8 @@ All notable changes to this project are documented in this file. The format is b
   `SignerNotAuthorized` `weak-algorithm`, and `LicenseTrustPolicyBuilder` refuses such a root.
 - `LicenseData.CustomData` treats no value and an empty value alike: a null `byte[]`, an empty array and empty
   memory all leave it not set, so the generator accepts them and writes no field 8.
+- `LicenseTrustPolicyBuilder.AddRootPem` and the samples accept PEM text that starts with a UTF-8 byte-order mark or
+  white space.
 - Frozen compatibility vectors (`testvectors/v1`), property-based tests and a mutation fuzzer.
 - Sample issuing tool and checker, and documentation: format specification, validation, generation, certificates,
   integration, trust model, cryptographic design, threat model, OpenSSL PKI, rotation, identifiers and building.
