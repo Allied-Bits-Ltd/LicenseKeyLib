@@ -67,28 +67,28 @@ File.WriteAllText("license.key", key);
 ```
 
 The EKU `2.25.188026023633945711327794298033842712523` belongs to Allied Bits; use your own OID for your own keys
-([identifiers.md](docs/identifiers.md)). [pki-openssl.md](docs/pki-openssl.md) shows how to make the root, the signer
-and the PFX, and [samples/](samples/README.md) has a complete issuing tool and checker.
+([identifiers.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/identifiers.md)). [pki-openssl.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/pki-openssl.md) shows how to make the root, the signer
+and the PFX, and [samples/](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/samples/README.md) has a complete issuing tool and checker.
 
 ## Documentation
 
 | Document | Content |
 |---|---|
-| [docs/format.md](docs/format.md) | The key format, version 1: normative specification, status and detail codes, worked example |
-| [docs/validation.md](docs/validation.md) | Validating and evaluating keys in a product; logging and localization |
-| [docs/generation.md](docs/generation.md) | Generating keys in an issuing tool |
-| [docs/certificates.md](docs/certificates.md) | Signers from code, stores, PFX files and hardware tokens |
-| [docs/integration.md](docs/integration.md) | A complete product integration, including an installer helper |
-| [docs/trust-model.md](docs/trust-model.md) | How trust is decided: pinned roots, EKU, chains, distrust and revocation |
-| [docs/crypto.md](docs/crypto.md) | Cryptographic design: suites, signed data, identifiers |
-| [docs/threat-model.md](docs/threat-model.md) | What keys protect against and what they do not |
-| [docs/pki-openssl.md](docs/pki-openssl.md) | Making the root, signer and PFX with OpenSSL |
-| [docs/rotation.md](docs/rotation.md) | Signer and root rotation, and what to do after a compromise |
-| [docs/identifiers.md](docs/identifiers.md) | Product IDs, licence types and the signer EKU |
-| [docs/building.md](docs/building.md) | Building, testing, strong naming, packaging, fuzzing |
-| [docs/design.md](docs/design.md) | The approved design and its rationale |
-| [testvectors/README.md](testvectors/README.md) | The frozen compatibility vectors |
-| [CHANGELOG.md](CHANGELOG.md) | Changes by version |
+| [docs/format.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/format.md) | The key format, version 1: normative specification, status and detail codes, worked example |
+| [docs/validation.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/validation.md) | Validating and evaluating keys in a product; logging and localization |
+| [docs/generation.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/generation.md) | Generating keys in an issuing tool |
+| [docs/certificates.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/certificates.md) | Signers from code, stores, PFX files and hardware tokens |
+| [docs/integration.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/integration.md) | A complete product integration, including an installer helper |
+| [docs/trust-model.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/trust-model.md) | How trust is decided: pinned roots, EKU, chains, distrust and revocation |
+| [docs/crypto.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/crypto.md) | Cryptographic design: suites, signed data, identifiers |
+| [docs/threat-model.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/threat-model.md) | What keys protect against and what they do not |
+| [docs/pki-openssl.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/pki-openssl.md) | Making the root, signer and PFX with OpenSSL |
+| [docs/rotation.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/rotation.md) | Signer and root rotation, and what to do after a compromise |
+| [docs/identifiers.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/identifiers.md) | Product IDs, licence types and the signer EKU |
+| [docs/building.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/building.md) | Building, testing, strong naming, packaging, fuzzing |
+| [docs/design.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/design.md) | The approved design and its rationale |
+| [testvectors/README.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/testvectors/README.md) | The frozen compatibility vectors |
+| [CHANGELOG.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/CHANGELOG.md) | Changes by version |
 
 ## Building
 
@@ -97,8 +97,8 @@ dotnet build AlliedBits.LicenseKeyLib.slnx
 dotnet test --solution AlliedBits.LicenseKeyLib.slnx
 ```
 
-See [docs/building.md](docs/building.md) for strong naming, release builds, packaging and the leak-check hooks.
+See [docs/building.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/building.md) for strong naming, release builds, packaging and the leak-check hooks.
 
 ## Licence
 
-Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright (c) Allied Bits Ltd.
+Apache License 2.0; see [LICENSE](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/LICENSE) and [NOTICE](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/NOTICE). Copyright (c) Allied Bits Ltd.
