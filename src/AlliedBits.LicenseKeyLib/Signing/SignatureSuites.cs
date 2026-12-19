@@ -99,7 +99,7 @@ public static class SignatureSuites
     };
 
     // Returns the curve size (256, 384, 521) of an ECDSA key on a named NIST curve, otherwise 0.
-    private static int CurveOf(X509Certificate2 certificate)
+    internal static int CurveOf(X509Certificate2 certificate)
     {
         ECParameters parameters;
         try

@@ -26,6 +26,10 @@ All notable changes to this project are documented in this file. The format is b
 - `AlliedBits.LicenseKeyLib.Generation`: `LicenseKeyGenerator` with Unicode normalization, full input checks and an
   optional self-check; `CertificateLicenseSigner` for certificates from code, operating-system stores (including
   hardware-backed keys) and PFX files; `ILicenseSigner` for custom signers.
+- A minimum algorithm strength for every certificate in the path, the pinned root included, enforced by the library
+  so that it is the same on every platform: signatures with SHA-256 or stronger (RSA PKCS#1 v1.5, RSA-PSS or ECDSA),
+  RSA keys of at least 2048 bits, EC keys on P-256, P-384 or P-521. Weaker chains are refused with
+  `SignerNotAuthorized` `weak-algorithm`, and `LicenseTrustPolicyBuilder` refuses such a root.
 - Frozen compatibility vectors (`testvectors/v1`), property-based tests and a mutation fuzzer.
 - Sample issuing tool and checker, and documentation: format specification, validation, generation, certificates,
   integration, trust model, cryptographic design, threat model, OpenSSL PKI, rotation, identifiers and building.

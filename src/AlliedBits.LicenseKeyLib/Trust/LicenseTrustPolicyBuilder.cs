@@ -27,7 +27,7 @@ public sealed class LicenseTrustPolicyBuilder
         SignatureSuite.RsaPssSha384,
     ];
 
-    /// <summary>Pins a root certificate. It must be self-issued and a CA, and must not repeat an extension.</summary>
+    /// <summary>Pins a root certificate. It must be self-issued and a CA, must not repeat an extension, and must meet the minimum algorithm strength.</summary>
     /// <param name="root">The root certificate (only its DER bytes are kept).</param>
     /// <returns>This builder.</returns>
     public LicenseTrustPolicyBuilder AddRoot(X509Certificate2 root)
@@ -38,7 +38,7 @@ public sealed class LicenseTrustPolicyBuilder
         return this;
     }
 
-    /// <summary>Pins a root certificate given as DER. It must be self-issued and a CA, and must not repeat an extension.</summary>
+    /// <summary>Pins a root certificate given as DER. It must be self-issued and a CA, must not repeat an extension, and must meet the minimum algorithm strength.</summary>
     /// <remarks>The bytes must be exactly one DER-encoded certificate: PEM text and trailing bytes are refused (<c>bad-certificate</c>). Use <see cref="AddRootPem"/> for PEM.</remarks>
     /// <param name="der">The DER encoding.</param>
     /// <returns>This builder.</returns>
@@ -246,6 +246,12 @@ public sealed class LicenseTrustPolicyBuilder
         if (!isCa)
         {
             throw new ArgumentException("root-not-ca", paramName);
+        }
+
+        // A pinned root's own signature counts too, although no validator checks it: a weak root is never pinned.
+        if (!AlgorithmStrength.IsStrong(root))
+        {
+            throw new ArgumentException(AlgorithmStrength.WeakAlgorithm, paramName);
         }
     }
 

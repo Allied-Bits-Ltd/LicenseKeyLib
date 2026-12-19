@@ -16,6 +16,12 @@ holds the licence EKU, plus subject and authority key identifiers. The Allied Bi
 `2.25.188026023633945711327794298033842712523`; an issuer of its own keys uses its own OID, the same one in the
 generator and in the checker (`--eku`). Do not sign certificates with RSA-PSS: macOS refuses such chains.
 
+The library enforces a minimum strength on every certificate of the chain, the root included: signatures with
+SHA-256, SHA-384 or SHA-512 (never `-sha1` or `-md5`), and RSA keys of at least 2048 bits or EC keys on P-256
+(`prime256v1`), P-384 (`secp384r1`) or P-521 (`secp521r1`). A root below it is refused when the policy is built, and
+a key whose chain falls below it is refused with `SignerNotAuthorized` `weak-algorithm`. Other curves, such as
+`secp256k1` or the Brainpool curves, are refused too.
+
 ## Passwords and key protection
 
 - Private keys are encrypted at rest (`-aes256`). Passwords reach OpenSSL through environment variables

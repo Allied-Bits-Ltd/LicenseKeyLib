@@ -348,8 +348,9 @@ A validator is configured with a **trust policy**: one or more pinned root certi
 extended key usage (EKU) OID, the allowed suites (default 1–5), optional referenced signers with their CA
 certificates, distrusted certificates and revoked licence IDs ([trust-model.md](trust-model.md)). A pinned root MUST
 be self-issued (its encoded subject name equals its encoded issuer name), MUST have a basic constraints extension
-with cA true and MUST NOT include any extension more than once (RFC 5280 section 4.2); a policy refuses any other
-certificate as a root when it is built. Its key usage and EKU are not
+with cA true, MUST NOT include any extension more than once (RFC 5280 section 4.2) and MUST meet the minimum
+algorithm strength of rule 6 below, its own self-signature included; a policy refuses any other certificate as a root
+when it is built. Its key usage and EKU are not
 checked. The validator processes a key in this order and stops at the first failure:
 
 1. **Text.** Decode the key text (section 8.2). Failure: `Corrupted`.
@@ -382,9 +383,9 @@ checked. The validator processes a key in this order and stops at the first fail
    combination rules of section 6.3 checked. So a body with an unknown critical field after a cooldown of 0 reports
    `UnsupportedCriticalField`, not `out-of-range:cooldown-days`.
 6. **Chain.** Before building the path, check that neither the signer's certificate nor any CA certificate of the key
-   (or of the candidate, in referenced mode) includes an extension more than once (rule 5 below):
-   `SignerNotAuthorized`. This comes first, so that a platform that refuses such a certificate while building the path
-   gives the same result as one that does not. Then build a certification path from the signer to a pinned root. A conforming validator MUST be able to
+   (or of the candidate, in referenced mode) includes an extension more than once (rule 5 below), and then that each of
+   them meets the minimum algorithm strength (rule 6 below): `SignerNotAuthorized`. This comes first, so that a
+   platform that refuses such a certificate while building the path gives the same result as one that does not. Then build a certification path from the signer to a pinned root. A conforming validator MUST be able to
    build the path from the key's embedded CA certificates (or, in referenced mode, the candidate's CA certificates
    from the policy) alone, and MUST NOT require any other certificate. Then check, the same way on every platform:
    1. the path is sound: every certificate's signature verifies with its issuer's key, every certificate's issuer
@@ -399,14 +400,22 @@ checked. The validator processes a key in this order and stops at the first fail
    5. no certificate in the path, root included, includes an extension more than once (two extensions with the same
       OID, which RFC 5280 section 4.2 forbids): `SignerNotAuthorized`. Which instance a check would see differs between
       implementations, so such a certificate is refused whatever the instances say;
-   6. the signer has an EKU extension that lists the required OID (anyExtendedKeyUsage does not count), has
+   6. every certificate in the path, root included, meets the minimum algorithm strength: `SignerNotAuthorized`
+      `weak-algorithm`. Its signature algorithm (both the one in the certificate and the one inside the
+      TBSCertificate) MUST be sha256WithRSAEncryption, sha384WithRSAEncryption, sha512WithRSAEncryption, RSASSA-PSS
+      whose hash and MGF1 hash are both SHA-256, SHA-384 or SHA-512 (absent PSS parameters mean SHA-1 and are
+      refused), or ecdsa-with-SHA256, -SHA384 or -SHA512. MD5, SHA-1, SHA-224 and every other or unknown signature
+      algorithm are refused. Its public key MUST be an RSA key (rsaEncryption) of at least 2048 bits or an EC key on
+      P-256, P-384 or P-521; every other key type and curve is refused. The self-signature of a pinned root counts too.
+      Platforms disagree about which algorithms are too weak, so the library decides it;
+   7. the signer has an EKU extension that lists the required OID (anyExtendedKeyUsage does not count), has
       digitalSignature in its key usage when a key usage extension is present, and is not a CA (basic constraints
       absent or cA false): `SignerNotAuthorized`;
-   7. every CA certificate between the signer and the root has basic constraints with cA true, a path length
+   8. every CA certificate between the signer and the root has basic constraints with cA true, a path length
       constraint (when present) of at least the number of CA certificates between it and the signer, a key usage
       extension with keyCertSign, and either no EKU extension or one that lists the required OID or
       anyExtendedKeyUsage: `SignerNotAuthorized`;
-   8. the root's path length constraint, when present, is at least the number of CA certificates below it:
+   9. the root's path length constraint, when present, is at least the number of CA certificates below it:
       `SignerNotAuthorized`.
 
    Certificates are checked at the issue date, not at the current time: a licence stays valid after its signer or
@@ -417,8 +426,9 @@ checked. The validator processes a key in this order and stops at the first fail
    path must still equal a pinned root byte for byte and pass the checks above; but an entry in the Windows Disallowed
    store may make a valid key fail with `ChainUntrusted` `no-chain` on that machine. Because some platform chain
    engines (OpenSSL) refuse a certificate with a repeated extension while building the path, this library checks
-   the signer certificate and the CA certificates it was given for a repeated extension (rule 5) before it builds
-   the path, and again on the built path.
+   the signer certificate and the CA certificates it was given for a repeated extension (rule 5) and for the minimum
+   algorithm strength (rule 6) before it builds the path, and again on the built path, which also covers certificates
+   taken from the operating system's stores.
 7. **Distrust and revocation.** If any certificate in the path (signer, CA or root) has a SubjectPublicKeyInfo whose
    SHA-256 is on the policy's distrust list, and the entry refuses this licence (no cut-off date, or issue date on or
    after the cut-off, and the licence ID is not on the entry's allow-list): `SignerDistrusted`. If the licence ID is
@@ -482,6 +492,7 @@ has the status `Authentic` and an empty detail.
 | | `ca-key-usage` | A CA lacks keyCertSign. |
 | | `ca-eku` | A CA has an EKU extension without the required OID or anyExtendedKeyUsage. |
 | | `duplicate-extension` | A certificate in the path includes an extension more than once. |
+| | `weak-algorithm` | A certificate in the path, or one given with the key, is signed with a hash weaker than SHA-256 or an unknown algorithm, or has an RSA key under 2048 bits or a key that is neither RSA nor EC on P-256, P-384 or P-521. |
 | `SignerDistrusted` | `distrusted` | A certificate in the path is distrusted for this licence. |
 | `Revoked` | `revoked` | The licence ID is revoked. |
 

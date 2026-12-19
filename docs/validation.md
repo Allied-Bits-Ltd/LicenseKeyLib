@@ -44,8 +44,8 @@ if (result.IsAuthentic)
 
 | Method | Effect | Refusals (`ArgumentException` message starts with) |
 |---|---|---|
-| `AddRoot(X509Certificate2)`, `AddRoot(ReadOnlySpan<byte> der)` | Pins a root. Duplicates are ignored. The bytes must be exactly one DER certificate: PEM text or trailing bytes are `bad-certificate` (use `AddRootPem` for PEM). | `root-not-self-signed`, `duplicate-extension` (an extension included twice), `root-not-ca`, `bad-certificate` |
-| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text; if one block is refused, none is pinned. Each block must decode to exactly one DER certificate. | `bad-certificate` (also when there is no block), `root-not-self-signed`, `duplicate-extension`, `root-not-ca` |
+| `AddRoot(X509Certificate2)`, `AddRoot(ReadOnlySpan<byte> der)` | Pins a root. Duplicates are ignored. The bytes must be exactly one DER certificate: PEM text or trailing bytes are `bad-certificate` (use `AddRootPem` for PEM). | `root-not-self-signed`, `duplicate-extension` (an extension included twice), `root-not-ca`, `weak-algorithm` (below the [minimum algorithm strength](#minimum-algorithm-strength), its self-signature included), `bad-certificate` |
+| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text; if one block is refused, none is pinned. Each block must decode to exactly one DER certificate. | `bad-certificate` (also when there is no block), `root-not-self-signed`, `duplicate-extension`, `root-not-ca`, `weak-algorithm` |
 | `RequireSignerEku(string oid)` | Sets the required signer EKU; a later call replaces it. | `bad-oid` |
 | `AllowSuites(params SignatureSuite[])` | Replaces the allowed suites (default 1–5). | `no-suites`, `unknown-suite` |
 | `AddReferencedSigner(signer, params caCertificates)` | Registers a signer for referenced keys. | `self-signed-in-key` |
@@ -68,7 +68,7 @@ identifiers the result carries.
 | 4 | Signer: embedded certificates load and none is self-issued; or the referenced ID matches a policy signer. The signer's key fits the suite. | `Malformed`, `SignerNotFound`, `UnsupportedAlgorithm` | `Status`, `Detail` |
 | 5 | The signature verifies over the signed data. | `SignatureInvalid` (or `Malformed` `truncated`) | `Status`, `Detail` |
 | 6 | Strict body parsing. | `Malformed`, `UnsupportedCriticalField` | + `SignerThumbprint` |
-| 7 | No signer or CA certificate of the key that includes an extension twice (`duplicate-extension`, checked before the path is built), then chain to a pinned root, validity at the issue date, signer and CA authorization. | `ChainUntrusted`, `SignerNotAuthorized` | + `LicenseId` |
+| 7 | No signer or CA certificate of the key that includes an extension twice (`duplicate-extension`) or is below the minimum algorithm strength (`weak-algorithm`), both checked before the path is built; then chain to a pinned root, validity at the issue date, the same two checks on the built path, signer and CA authorization. | `ChainUntrusted`, `SignerNotAuthorized` | + `LicenseId` |
 | 8 | Distrust list, then revoked licence IDs. | `SignerDistrusted`, `Revoked` | + `LicenseId` |
 | 9 | All checks passed. | `Authentic` | + `License`; `Detail` is empty |
 
@@ -85,6 +85,20 @@ validation, even if its chain then fails and a later candidate would have succee
 certificate first, and remove certificates that should no longer be used.
 
 The complete list of statuses and detail codes is in [format.md, section 12](format.md#12-status-and-detail-codes).
+
+### Minimum algorithm strength
+
+Every certificate in the path, the pinned root included, and every CA certificate that comes with the key must meet
+the same minimum on every platform ([format.md, section 11](format.md#11-validation)); otherwise the key is refused
+with `SignerNotAuthorized` `weak-algorithm`, and the policy builder refuses such a root with `weak-algorithm`:
+
+- **Certificate signatures:** SHA-256, SHA-384 or SHA-512 with RSA PKCS#1 v1.5, RSA-PSS (hash and MGF1 hash) or
+  ECDSA. MD5, SHA-1, SHA-224 and unknown algorithms are refused; the self-signature of a root counts too.
+- **Keys:** RSA of at least 2048 bits, or EC on P-256, P-384 or P-521. Other curves (secp256k1, Brainpool) and other
+  key types are refused.
+
+Without this rule the platform would decide: Windows refuses some weak keys that OpenSSL accepts, and macOS refuses
+SHA-1 signatures that the others accept.
 
 ## The result
 
@@ -265,7 +279,8 @@ follows:
   target platform before a release, the trust and validator tests in particular.
 - On Windows, the chain engine may also take intermediate certificates from the operating system's stores. This can
   never create trust (the path must end at a pinned root, compared byte for byte), but a certificate in the Windows
-  Disallowed store could make a valid key fail with `ChainUntrusted` `no-chain` on that machine.
+  Disallowed store could make a valid key fail with `ChainUntrusted` `no-chain` on that machine. The minimum algorithm
+  strength is checked on the built path too, so such a certificate cannot bring a weak algorithm into it.
 - In invariant globalization mode .NET cannot test Unicode normalization. The validator then skips only the NFC check
   of the licensee name and order information; every other rule still applies.
 - On macOS, certificates signed with RSA-PSS are refused by the platform; use ECDSA (or RSA PKCS#1 v1.5) for

@@ -78,6 +78,14 @@ internal static class ChainValidator
                 return false;
             }
 
+            // The platforms differ in the algorithms they accept (key sizes, SHA-1), so the minimum strength is checked
+            // here, for the certificates we were given before the path is built and for the built path after it.
+            if (!AlgorithmStrength.IsStrong(signer) || !AlgorithmStrength.AreStrong(extraCertificates))
+            {
+                error = NotAuthorized(AlgorithmStrength.WeakAlgorithm);
+                return false;
+            }
+
             if (!TryBuild(signer, extraCertificates, policy, out chain, out error))
             {
                 return false;
@@ -232,6 +240,14 @@ internal static class ChainValidator
                 error = NotAuthorized("duplicate-extension");
                 return false;
             }
+        }
+
+        // Every certificate in the path, root included: SHA-256 or stronger signatures, RSA keys of at least 2048 bits,
+        // EC keys on P-256, P-384 or P-521.
+        if (!AlgorithmStrength.AreStrong(chain))
+        {
+            error = NotAuthorized(AlgorithmStrength.WeakAlgorithm);
+            return false;
         }
 
         if (CheckSigner(chain[0], policy.SignerEku) is { } signerProblem)

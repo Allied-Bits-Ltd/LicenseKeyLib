@@ -30,6 +30,8 @@ root (pinned in the product, private key offline)
 
 - A **root** is self-issued and a CA. It is pinned by its exact DER bytes; several roots can be pinned at once (for a
   root rotation).
+- **Every certificate** in the hierarchy, the root included, is signed with SHA-256 or stronger and has an RSA key of
+  at least 2048 bits or an EC key on P-256, P-384 or P-521 ([validation.md](validation.md#minimum-algorithm-strength)).
 - **Intermediate CAs** are optional. Allied Bits issues signers directly from its root; other issuers may use up to two
   intermediates (a path holds at most 4 certificates, root included).
 - A **signer** carries the licence EKU, may sign (digitalSignature, when key usage is present) and is not a CA.
@@ -42,7 +44,7 @@ root (pinned in the product, private key offline)
 
 | Setting | Purpose |
 |---|---|
-| Pinned roots | One or more root certificates. Each must be self-issued and a CA, and must not include an extension twice. |
+| Pinned roots | One or more root certificates. Each must be self-issued and a CA, must not include an extension twice, and must meet the minimum algorithm strength. |
 | Signer EKU | The OID every signer must list in its extended key usage. Allied Bits uses `2.25.188026023633945711327794298033842712523` ([identifiers.md](identifiers.md)); every other issuer must use its own OID. |
 | Allowed suites | Default 1–5. Suite 6 (RSA PKCS#1 v1.5) only when the product allows it explicitly. |
 | Referenced signers | Signer certificates, with their CA certificates, that keys may name by ID instead of embedding them. |
@@ -68,11 +70,17 @@ Then the library checks, identically on every platform:
    (UTC calendar dates of NotBefore and NotAfter), so time zones cannot make a key fail;
 4. no certificate in the path includes an extension more than once (RFC 5280 section 4.2), because which instance a
    check would see differs between platforms;
-5. the signer lists the required EKU (anyExtendedKeyUsage does not count), has digitalSignature when a key usage
+5. every certificate in the path, root included, is signed with SHA-256 or stronger (RSA PKCS#1 v1.5, RSA-PSS or
+   ECDSA) and has an RSA key of at least 2048 bits or an EC key on P-256, P-384 or P-521 (`weak-algorithm`), because
+   the platforms disagree about which algorithms are too weak;
+6. the signer lists the required EKU (anyExtendedKeyUsage does not count), has digitalSignature when a key usage
    extension is present, and is not a CA;
-6. every CA certificate below the root has CA basic constraints, keyCertSign, and either no EKU extension or one with
+7. every CA certificate below the root has CA basic constraints, keyCertSign, and either no EKU extension or one with
    the required EKU or anyExtendedKeyUsage;
-7. every path length constraint, the root's included, is respected.
+8. every path length constraint, the root's included, is respected.
+
+The repeated-extension and algorithm-strength checks also run on the key's own certificates before the path is built,
+so that a platform that refuses such a certificate while building gives the same result as one that does not.
 
 Path length constraints are enforced by the library itself, the same way on every platform; the platform's own
 handling of them is switched off so that it cannot differ between Windows, macOS and Linux.
