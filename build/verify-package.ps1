@@ -169,7 +169,8 @@ try {
         $expectedLib = @($script:FrameworksExpected | ForEach-Object { "lib/$_/$id.dll"; "lib/$_/$id.xml" })
         $expectedFiles = @("$id.nuspec", 'README.md', 'NOTICE') + $expectedLib
         $names = Get-ZipEntryNames $nupkg
-        $isFixed = { param($n) $n -in @('_rels/.rels', '[Content_Types].xml') -or $n -like 'package/services/metadata/core-properties/*.psmdcp' }
+        # .signature.p7s is the NuGet package signature, present once the package is signed.
+        $isFixed = { param($n) $n -in @('_rels/.rels', '[Content_Types].xml', '.signature.p7s') -or $n -like 'package/services/metadata/core-properties/*.psmdcp' }
         foreach ($e in $expectedFiles) { if ($names -notcontains $e) { Add-Failure "$id.nupkg lacks $e" } }
         foreach ($n in $names) { if ($expectedFiles -notcontains $n -and -not (& $isFixed $n)) { Add-Failure "$id.nupkg contains an unexpected file: $n" } }
         $symbolNames = Get-ZipEntryNames $snupkg

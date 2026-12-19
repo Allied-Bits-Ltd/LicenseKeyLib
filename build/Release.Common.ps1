@@ -1,7 +1,23 @@
 # Helpers shared by the release scripts (release.ps1, publish.ps1, push-release.ps1, verify-package.ps1, sign.ps1);
 # dot-sourced, never run on its own. Never prints key material.
 
-$script:RepoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+# The path as it is spelled on disk. A caller may have started the script through a differently cased path
+# (a folder name in the wrong case); the compiler's path mapping compares the paths case-sensitively and
+# would then leave the local paths in the binaries and the symbols.
+function Get-OnDiskPath([string]$Path) {
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $root = [System.IO.Path]::GetPathRoot($full)
+    if (-not $root) { return $full }
+    $result = $root.ToUpperInvariant()
+    $rest = $full.Substring($root.Length).Split([char[]]@('\', '/'), [System.StringSplitOptions]::RemoveEmptyEntries)
+    foreach ($segment in $rest) {
+        $match = @([System.IO.Directory]::EnumerateFileSystemEntries($result, $segment) | Select-Object -First 1)
+        $result = if ($match.Count -gt 0) { Join-Path $result ([System.IO.Path]::GetFileName($match[0])) } else { Join-Path $result $segment }
+    }
+    return $result
+}
+
+$script:RepoRoot = Get-OnDiskPath (Join-Path $PSScriptRoot '..')
 
 # The two packages, in the order they are built, signed and published: the generation package depends on the other.
 $script:Packages = @(
