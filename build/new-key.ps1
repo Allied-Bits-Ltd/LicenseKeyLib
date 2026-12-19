@@ -11,7 +11,7 @@
   assembly identity. Never prints key material, only the public key token.
 
 .PARAMETER PrivateKeyPath
-  Where to write the private key pair (.snk). Must not exist and must be outside the repository. Example: ~/.lockfob/LicenseKeyLib.release.snk; the path can also be kept in the LICENSEKEYLIB_RELEASE_KEY environment variable.
+  Where to write the private key pair (.snk). Must not exist and must be outside the repository. Example: ~/.LicenseKeyLib/LicenseKeyLib.release.snk; the path can also be kept in the LICENSEKEYLIB_RELEASE_KEY environment variable.
 
 .PARAMETER Force
   Replace an existing committed public key. Every released LicenseKeyLib version keeps the old identity; only do this

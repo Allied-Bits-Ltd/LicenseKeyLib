@@ -28,7 +28,7 @@
   MSBuild by path only, and no key material is printed.
 
 .PARAMETER KeyFile
-  The private strong-name key pair. Default: $env:LICENSEKEYLIB_RELEASE_KEY, else ~/.lockfob/LicenseKeyLib.release.snk.
+  The private strong-name key pair. Default: $env:LICENSEKEYLIB_RELEASE_KEY, else ~/.LicenseKeyLib/LicenseKeyLib.release.snk.
 
 .PARAMETER Dirty
   Allow uncommitted changes (the packages' commit will not match their contents; no branch or tag is created).
@@ -66,7 +66,7 @@ Write-Host "Source link remote: $remote ($(& git -C $root remote get-url $remote
 
 # The private key must be the release key
 if (-not $KeyFile) {
-    $KeyFile = if ($env:LICENSEKEYLIB_RELEASE_KEY) { $env:LICENSEKEYLIB_RELEASE_KEY } else { Join-Path $HOME '.lockfob/LicenseKeyLib.release.snk' }
+    $KeyFile = if ($env:LICENSEKEYLIB_RELEASE_KEY) { $env:LICENSEKEYLIB_RELEASE_KEY } else { Join-Path $HOME '.LicenseKeyLib/LicenseKeyLib.release.snk' }
 }
 if (-not (Test-Path -LiteralPath $KeyFile)) { throw "Release key not found at $KeyFile (set -KeyFile or LICENSEKEYLIB_RELEASE_KEY)." }
 $KeyFile = (Resolve-Path -LiteralPath $KeyFile).Path

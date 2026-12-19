@@ -96,7 +96,7 @@ The assemblies are strong-named with an RSA key pair owned by Allied Bits.
   dotnet pack AlliedBits.LicenseKeyLib.slnx -c Release -p:LicenseKeyLibKeyFile=<path to the private .snk> -o <output folder>
   ```
 
-  Allied Bits keeps the key at `~/.lockfob/LicenseKeyLib.release.snk`. The path may be kept in an environment variable
+  Allied Bits keeps the key at `~/.LicenseKeyLib/LicenseKeyLib.release.snk`. The path may be kept in an environment variable
   such as `LICENSEKEYLIB_RELEASE_KEY` and passed as `-p:LicenseKeyLibKeyFile="$LICENSEKEYLIB_RELEASE_KEY"`; the build
   itself reads no environment variable.
 - The key pair was created once with `build/new-key.ps1 -PrivateKeyPath <path outside the repository>`, which also
@@ -136,7 +136,7 @@ pwsh build/push-release.ps1  # pushes the tag and the release branch to GitHub (
 ### The release key
 
 `release.ps1` reads the private key pair from `-KeyFile`, else from `LICENSEKEYLIB_RELEASE_KEY`, else from
-`~/.lockfob/LicenseKeyLib.release.snk`. It derives the public key from the pair, compares it with the committed
+`~/.LicenseKeyLib/LicenseKeyLib.release.snk`. It derives the public key from the pair, compares it with the committed
 `build/LicenseKeyLib.public.snk`, and stops if they differ, so a wrong key can never produce assemblies with a
 different identity. The key's path is passed to MSBuild, and no script prints key material, only the public key token.
 
