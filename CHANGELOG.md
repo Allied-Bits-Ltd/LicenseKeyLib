@@ -12,8 +12,8 @@ All notable changes to this project are documented in this file. The format is b
 - Licence key format version 1 ([docs/format.md](docs/format.md)): a compact binary envelope with a signed body of
   core fields (product, licence type, licence ID, issue date, seats, features, licensee name), optional critical
   restrictions (expiration, cooldown, update eligibility end, eligible release date limit, minimum and maximum major
-  version) and optional informational fields (order information, custom data), with critical and non-critical
-  extension rules for long-term compatibility.
+  version) and optional informational fields (order information, custom data; empty custom data means not set),
+  with critical and non-critical extension rules for long-term compatibility.
 - Crockford Base32 text encoding with a check symbol, tolerant parsing (case, `O`/`I`/`L` aliases, white space,
   hyphens) and grouped or wrapped layouts.
 - Six signature suites: ECDSA P-256, P-384 and P-521, RSA-PSS with SHA-256 and SHA-384, and RSA PKCS#1 v1.5 (refused
@@ -29,13 +29,10 @@ All notable changes to this project are documented in this file. The format is b
 - A minimum algorithm strength for every certificate in the path, the pinned root included, enforced by the library
   so that it is the same on every platform: signatures with SHA-256 or stronger (RSA PKCS#1 v1.5, RSA-PSS or ECDSA),
   RSA keys of at least 2048 bits, EC keys on P-256, P-384 or P-521. Weaker chains are refused with
-  `SignerNotAuthorized` `weak-algorithm`, and `LicenseTrustPolicyBuilder` refuses such a root.
-- `LicenseData.CustomData` treats no value and an empty value alike: a null `byte[]`, an empty array and empty
-  memory all leave it not set, so the generator accepts them and writes no field 8.
-- `LicenseTrustPolicyBuilder.AddRootPem` and the samples accept PEM text that starts with a UTF-8 byte-order mark or
-  white space.
+  `SignerNotAuthorized` `weak-algorithm`, and `LicenseTrustPolicyBuilder` refuses such a root or referenced signer.
 - Frozen compatibility vectors (`testvectors/v1`), property-based tests and a mutation fuzzer.
-- Sample issuing tool and checker, and documentation: format specification, validation, generation, certificates,
+- Sample issuing tool and checker (both accept PEM root files saved with a UTF-8 byte-order mark, as
+  `LicenseTrustPolicyBuilder.AddRootPem` does), and documentation: format specification, validation, generation, certificates,
   integration, trust model, cryptographic design, threat model, OpenSSL PKI, rotation, identifiers and building.
 - Strong-named, deterministic assemblies; NuGet packages with symbol packages and package validation.
 - Release scripts in `build/` ([docs/building.md](docs/building.md#releasing)): `release.ps1` tests, builds with the

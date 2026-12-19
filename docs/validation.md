@@ -45,10 +45,10 @@ if (result.IsAuthentic)
 | Method | Effect | Refusals (`ArgumentException` message starts with) |
 |---|---|---|
 | `AddRoot(X509Certificate2)`, `AddRoot(ReadOnlySpan<byte> der)` | Pins a root. Duplicates are ignored. The bytes must be exactly one DER certificate: PEM text or trailing bytes are `bad-certificate` (use `AddRootPem` for PEM). | `root-not-self-signed`, `duplicate-extension` (an extension included twice), `root-not-ca`, `weak-algorithm` (below the [minimum algorithm strength](#minimum-algorithm-strength), its self-signature included), `bad-certificate` |
-| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text; if one block is refused, none is pinned. Each block must decode to exactly one DER certificate. Text around the blocks, leading white space and byte-order marks (U+FEFF, as editors save "UTF-8 with BOM") are ignored. | `bad-certificate` (also when there is no block), `root-not-self-signed`, `duplicate-extension`, `root-not-ca`, `weak-algorithm` |
+| `AddRootPem(string)` | Pins every `CERTIFICATE` block of the PEM text; if one block is refused, none is pinned. Each block must decode to exactly one DER certificate. Text around the blocks, leading white space and a byte-order mark (U+FEFF, as editors save "UTF-8 with BOM") at the start of the text or directly before `-----BEGIN` are ignored; a U+FEFF inside a block makes it unreadable. | `bad-certificate` (also when there is no block), `root-not-self-signed`, `duplicate-extension`, `root-not-ca`, `weak-algorithm` |
 | `RequireSignerEku(string oid)` | Sets the required signer EKU; a later call replaces it. | `bad-oid` |
 | `AllowSuites(params SignatureSuite[])` | Replaces the allowed suites (default 1–5). | `no-suites`, `unknown-suite` |
-| `AddReferencedSigner(signer, params caCertificates)` | Registers a signer for referenced keys. | `self-signed-in-key` |
+| `AddReferencedSigner(signer, params caCertificates)` | Registers a signer for referenced keys. The signer and every CA certificate must meet the [minimum algorithm strength](#minimum-algorithm-strength). | `self-signed-in-key`, `weak-algorithm` |
 | `Distrust(spkiSha256, cutoffDate, allowedLicenseIds)` | Distrusts a certificate by SPKI hash. | `spki-hash-length`, `out-of-range:license-id` |
 | `Revoke(params ulong[])` | Revokes licence IDs. | `out-of-range:license-id` |
 | `Build()` | Snapshots the settings. | `InvalidOperationException`: `no-root`, `no-signer-eku` |
@@ -92,13 +92,12 @@ Every certificate in the path, the pinned root included, and every CA certificat
 the same minimum on every platform ([format.md, section 11](format.md#11-validation)); otherwise the key is refused
 with `SignerNotAuthorized` `weak-algorithm`, and the policy builder refuses such a root with `weak-algorithm`:
 
-- **Certificate signatures:** SHA-256, SHA-384 or SHA-512 with RSA PKCS#1 v1.5, RSA-PSS (hash and MGF1 hash) or
-  ECDSA. MD5, SHA-1, SHA-224 and unknown algorithms are refused; the self-signature of a root counts too.
+- **Certificate signatures:** SHA-256, SHA-384 or SHA-512 with RSA PKCS#1 v1.5, RSA-PSS (MGF1 with the same hash,
+  salt length equal to the hash length when present) or ECDSA. MD5, SHA-1, SHA-224 and unknown algorithms are refused; the self-signature of a root counts too.
 - **Keys:** RSA of at least 2048 bits, or EC on P-256, P-384 or P-521. Other curves (secp256k1, Brainpool) and other
   key types are refused.
 
-Without this rule the platform would decide: Windows refuses some weak keys that OpenSSL accepts, and macOS refuses
-SHA-1 signatures that the others accept.
+Platforms and their configuration differ in what they accept, so the library decides.
 
 ## The result
 

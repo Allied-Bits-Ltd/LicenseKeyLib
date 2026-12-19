@@ -53,8 +53,9 @@ public sealed class LicenseTrustPolicyBuilder
     /// <summary>Pins every certificate found in PEM text (one or more CERTIFICATE blocks).</summary>
     /// <remarks>
     /// Each block must decode to exactly one DER-encoded certificate, with no trailing bytes (<c>bad-certificate</c>).
-    /// Text around the blocks is ignored, and so is a byte-order mark (U+FEFF), as text editors put it at the start of a
-    /// file and <see cref="System.Text.Encoding.GetString(byte[])"/> keeps it.
+    /// Text around the blocks is ignored, and so is a byte-order mark (U+FEFF) at the start of the text or directly before
+    /// <c>-----BEGIN</c>, as text editors put it at the start of a file and <see cref="System.Text.Encoding.GetString(byte[])"/>
+    /// keeps it. A U+FEFF inside a block makes that block unreadable.
     /// </remarks>
     /// <param name="pem">The PEM text.</param>
     /// <returns>This builder.</returns>
@@ -63,8 +64,9 @@ public sealed class LicenseTrustPolicyBuilder
         ArgumentNullException.ThrowIfNull(pem);
         var found = new List<byte[]>();
 
-        // A byte-order mark directly before "-----BEGIN" hides the block from PemEncoding; it never belongs to PEM.
-        var rest = pem.Replace("\uFEFF", string.Empty, StringComparison.Ordinal).AsSpan();
+        // A byte-order mark directly before "-----BEGIN" hides the block from PemEncoding. Only such marks (at the start
+        // of the text or of a concatenated file) are removed; one inside a block is left to make the block unreadable.
+        var rest = pem.TrimStart('\uFEFF').Replace("\uFEFF-----BEGIN", "-----BEGIN", StringComparison.Ordinal).AsSpan();
         while (PemEncoding.TryFind(rest, out var fields))
         {
             if (rest[fields.Label].SequenceEqual("CERTIFICATE"))
@@ -143,7 +145,8 @@ public sealed class LicenseTrustPolicyBuilder
     /// When several registered signers share a public key (for example a renewed certificate for the same key), the
     /// validator tries them in registration order and the first one whose signature verifies is the signer: its chain
     /// decides the result, even when it fails and a later entry would have succeeded. Register the preferred
-    /// certificate first, and remove certificates that should no longer be used.
+    /// certificate first, and remove certificates that should no longer be used. The signer and every CA certificate
+    /// must meet the minimum algorithm strength (<c>weak-algorithm</c>).
     /// </remarks>
     /// <param name="signer">The signer certificate.</param>
     /// <param name="caCertificates">The CA certificates between the signer and the root.</param>
@@ -157,10 +160,20 @@ public sealed class LicenseTrustPolicyBuilder
             throw new ArgumentException("self-signed-in-key", nameof(signer));
         }
 
+        if (!AlgorithmStrength.IsStrong(signer))
+        {
+            throw new ArgumentException(AlgorithmStrength.WeakAlgorithm, nameof(signer));
+        }
+
         var cas = new byte[caCertificates.Length][];
         for (var i = 0; i < caCertificates.Length; i++)
         {
             ArgumentNullException.ThrowIfNull(caCertificates[i]);
+            if (!AlgorithmStrength.IsStrong(caCertificates[i]))
+            {
+                throw new ArgumentException(AlgorithmStrength.WeakAlgorithm, nameof(caCertificates));
+            }
+
             cas[i] = caCertificates[i].RawData;
         }
 

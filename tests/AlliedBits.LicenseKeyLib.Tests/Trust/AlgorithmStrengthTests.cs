@@ -175,6 +175,41 @@ public sealed class AlgorithmStrengthTests
         AssertWeak(Validate(signer, [], Policy(root)));
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_weak_algorithm_in_only_the_tbs_or_only_the_outer_certificate_is_weak(bool inner, bool outer)
+    {
+        using var rootKey = RSA.Create(2048);
+        using var signerKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var root = WeakPki.Root(rootKey, HashAlgorithmName.SHA256);
+        using var sha256Signer = WeakPki.Signer(signerKey, root, rootKey, HashAlgorithmName.SHA256);
+
+        // Signed with the hash the outer algorithm names.
+        using var signer = WeakPki.Resign(sha256Signer, WeakPki.Sha1WithRsaOid, rootKey, outer ? HashAlgorithmName.SHA1 : HashAlgorithmName.SHA256, inner, outer);
+        // .NET reports the algorithm inside the TBSCertificate.
+        Assert.Equal(inner ? WeakPki.Sha1WithRsaOid : WeakPki.Sha256WithRsaOid, signer.SignatureAlgorithm.Value);
+        AssertWeak(Validate(signer, [], Policy(root)));
+    }
+
+    [Fact]
+    public void Weak_referenced_signer_or_ca_is_refused_at_registration()
+    {
+        using var rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        using var weakKey = RSA.Create(1024);
+        using var strongKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var root = WeakPki.Root(rootKey, HashAlgorithmName.SHA384);
+        using var weakCa = WeakPki.Ca(weakKey, root, rootKey, HashAlgorithmName.SHA384);
+        using var strongCa = WeakPki.Ca(strongKey, root, rootKey, HashAlgorithmName.SHA384);
+        using var weakSigner = WeakPki.Signer(weakKey, root, rootKey, HashAlgorithmName.SHA384);
+        using var signerUnderWeakCa = WeakPki.Signer(strongKey, weakCa, weakKey, HashAlgorithmName.SHA256);
+        using var strongSigner = WeakPki.Signer(strongKey, strongCa, strongKey, HashAlgorithmName.SHA256);
+
+        Assert.StartsWith(WeakAlgorithm, Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddReferencedSigner(weakSigner)).Message, StringComparison.Ordinal);
+        Assert.StartsWith(WeakAlgorithm, Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddReferencedSigner(signerUnderWeakCa, weakCa)).Message, StringComparison.Ordinal);
+        new LicenseTrustPolicyBuilder().AddReferencedSigner(strongSigner, strongCa);
+    }
+
     [Fact]
     public void Self_signed_root_signed_with_sha1_is_refused_by_the_policy_builder()
     {
@@ -295,6 +330,21 @@ public sealed class AlgorithmStrengthTests
         { Hex(Pss(Sha224Oid, Sha224Oid)), false },
         { Hex(Pss(Sha256Oid, Sha1Oid)), false },
         { Hex(PssWithoutParameters()), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, salt: NoField)), true },
+        { Hex(Pss(Sha256Oid, Sha256Oid, trailer: 1)), true },
+        { Hex(Pss(Sha384Oid, Sha384Oid, salt: NoField, trailer: 1)), true },
+        { Hex(Pss(Sha256Oid, Sha512Oid)), false },
+        { Hex(Pss(Sha512Oid, Sha256Oid)), false },
+        { Hex(Pss(Sha384Oid, Sha256Oid)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, salt: 20)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, salt: 0)), false },
+        { Hex(Pss(Sha384Oid, Sha384Oid, salt: 32)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, salt: -1)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, trailer: 2)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, trailing: true)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, salt: -1, trailing: true)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, salt: NoField, trailing: true)), false },
+        { Hex(Pss(Sha256Oid, Sha256Oid, trailer: 1, trailing: true)), false },
         { "300D06092A864886F70D01010A3000", false },
         { "3000", false },
         { "", false },
@@ -321,9 +371,20 @@ public sealed class AlgorithmStrengthTests
         return writer.Encode();
     }
 
-    // An RSASSA-PSS algorithm identifier; a null hash leaves the field out (its default is SHA-1).
-    private static byte[] Pss(string? hash, string? mgfHash)
+    // An RSASSA-PSS algorithm identifier; a null hash leaves the field out (its default is SHA-1). The salt length is
+    // the hash length unless given (NoField leaves it out); the trailer field is written only when given; trailing
+    // adds an OCTET STRING after the last field.
+    private const int NoField = int.MinValue;
+
+    private static byte[] Pss(string? hash, string? mgfHash, int? salt = null, int? trailer = null, bool trailing = false)
     {
+        salt ??= hash switch
+        {
+            Sha384Oid => 48,
+            Sha512Oid => 64,
+            _ => 32,
+        };
+
         var writer = new AsnWriter(AsnEncodingRules.DER);
         using (writer.PushSequence())
         {
@@ -348,9 +409,25 @@ public sealed class AlgorithmStrengthTests
                     }
                 }
 
-                using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 2)))
+                if (salt != NoField)
                 {
-                    writer.WriteInteger(32);
+                    using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 2)))
+                    {
+                        writer.WriteInteger(salt.Value);
+                    }
+                }
+
+                if (trailer is not null)
+                {
+                    using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 3)))
+                    {
+                        writer.WriteInteger(trailer.Value);
+                    }
+                }
+
+                if (trailing)
+                {
+                    writer.WriteOctetString([1, 2, 3]);
                 }
             }
         }

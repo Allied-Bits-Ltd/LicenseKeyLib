@@ -93,6 +93,20 @@ public sealed class LicenseTrustPolicyTests
         Assert.True(policy.Roots[0].Span.SequenceEqual(pki.Root.RawData));
     }
 
+    [Theory]
+    [InlineData("label")]
+    [InlineData("base64")]
+    public void Byte_order_mark_inside_a_pem_block_is_refused(string where)
+    {
+        using var pki = TestPki.Create();
+        var pem = pki.Root.ExportCertificatePem();
+        var damaged = where == "label"
+            ? pem.Replace("BEGIN CERTIFICATE", "BEGIN CERTI\uFEFFFICATE", StringComparison.Ordinal)
+            : pem.Insert(pem.IndexOf('\n', StringComparison.Ordinal) + 10, "\uFEFF");
+        var ex = Assert.Throws<ArgumentException>(() => new LicenseTrustPolicyBuilder().AddRootPem(damaged));
+        Assert.StartsWith("bad-certificate", ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Concatenated_root_pem_files_with_byte_order_marks_are_accepted()
     {

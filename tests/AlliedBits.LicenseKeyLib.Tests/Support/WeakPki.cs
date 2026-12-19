@@ -69,14 +69,21 @@ internal static class WeakPki
     /// Signs an RSA PKCS#1 SHA-256 certificate again under another signature algorithm OID. The algorithm identifier is
     /// replaced in the TBSCertificate and in the outer certificate (both have the same encoded length), and the
     /// TBSCertificate is signed with PKCS#1 v1.5 and <paramref name="hash"/>; with no hash the old signature is kept,
-    /// which then does not verify.
+    /// which then does not verify. <paramref name="inner"/> and <paramref name="outer"/> choose where the identifier is
+    /// replaced.
     /// </summary>
-    public static X509Certificate2 Resign(X509Certificate2 certificate, string signatureAlgorithmOid, RSA issuerKey, HashAlgorithmName? hash)
+    public static X509Certificate2 Resign(
+        X509Certificate2 certificate,
+        string signatureAlgorithmOid,
+        RSA issuerKey,
+        HashAlgorithmName? hash,
+        bool inner = true,
+        bool outer = true)
     {
-        var outer = new AsnReader(certificate.RawData, AsnEncodingRules.DER).ReadSequence();
-        var tbs = outer.ReadEncodedValue().ToArray();
-        var algorithm = outer.ReadEncodedValue().ToArray();
-        var oldSignature = outer.ReadBitString(out _);
+        var sequence = new AsnReader(certificate.RawData, AsnEncodingRules.DER).ReadSequence();
+        var tbs = sequence.ReadEncodedValue().ToArray();
+        var algorithm = sequence.ReadEncodedValue().ToArray();
+        var oldSignature = sequence.ReadBitString(out _);
 
         var expected = RsaAlgorithmIdentifier(Sha256WithRsaOid);
         Assert.True(algorithm.AsSpan().SequenceEqual(expected));
@@ -84,14 +91,17 @@ internal static class WeakPki
         Assert.Equal(expected.Length, replacement.Length);
         var at = tbs.AsSpan().IndexOf(expected);
         Assert.True(at >= 0);
-        replacement.CopyTo(tbs, at);
+        if (inner)
+        {
+            replacement.CopyTo(tbs, at);
+        }
 
         var signature = hash is { } h ? issuerKey.SignData(tbs, h, RSASignaturePadding.Pkcs1) : oldSignature;
         var writer = new AsnWriter(AsnEncodingRules.DER);
         using (writer.PushSequence())
         {
             writer.WriteEncodedValue(tbs);
-            writer.WriteEncodedValue(replacement);
+            writer.WriteEncodedValue(outer ? replacement : expected);
             writer.WriteBitString(signature);
         }
 

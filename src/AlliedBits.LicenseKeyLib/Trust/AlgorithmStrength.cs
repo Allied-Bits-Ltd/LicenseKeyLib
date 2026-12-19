@@ -25,6 +25,8 @@ internal static class AlgorithmStrength
 
     private static readonly Asn1Tag HashTag = new(TagClass.ContextSpecific, 0);
     private static readonly Asn1Tag MaskGenTag = new(TagClass.ContextSpecific, 1);
+    private static readonly Asn1Tag SaltLengthTag = new(TagClass.ContextSpecific, 2);
+    private static readonly Asn1Tag TrailerFieldTag = new(TagClass.ContextSpecific, 3);
 
     /// <summary>Whether a certificate's signature algorithm and public key are strong enough. Never throws.</summary>
     /// <param name="certificate">The certificate.</param>
@@ -125,8 +127,10 @@ internal static class AlgorithmStrength
     }
 
     // RSASSA-PSS-params ::= SEQUENCE { hashAlgorithm [0] DEFAULT sha1, maskGenAlgorithm [1] DEFAULT mgf1SHA1,
-    // saltLength [2] DEFAULT 20, trailerField [3] DEFAULT 1 } (RFC 4055). Both hashes must be SHA-256 or stronger, so
-    // an absent field (the SHA-1 default) is weak.
+    // saltLength [2] DEFAULT 20, trailerField [3] DEFAULT 1 } (RFC 4055). The hash must be SHA-256 or stronger, so an
+    // absent hash (the SHA-1 default) is weak; MGF1 must use the same hash, the salt length (when present) must be the
+    // hash length and the trailer field (when present) must be 1. Platforms disagree about other combinations, so they
+    // are refused, as is anything after the last field.
     private static bool IsStrongPss(AsnReader identifier)
     {
         if (!identifier.HasData)
@@ -160,8 +164,38 @@ internal static class AlgorithmStrength
         }
 
         var mgfHash = ReadHash(maskGen);
-        return !maskGen.HasData && IsStrongHash(mgfHash);
+        if (maskGen.HasData || !string.Equals(mgfHash, hash, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (parameters.HasData && parameters.PeekTag().HasSameClassAndValue(SaltLengthTag))
+        {
+            var saltField = parameters.ReadSequence(SaltLengthTag);
+            if (!saltField.TryReadInt32(out var salt) || saltField.HasData || salt != HashLength(hash))
+            {
+                return false;
+            }
+        }
+
+        if (parameters.HasData && parameters.PeekTag().HasSameClassAndValue(TrailerFieldTag))
+        {
+            var trailerField = parameters.ReadSequence(TrailerFieldTag);
+            if (!trailerField.TryReadInt32(out var trailer) || trailerField.HasData || trailer != 1)
+            {
+                return false;
+            }
+        }
+
+        return !parameters.HasData;
     }
+
+    private static int HashLength(string oid) => oid switch
+    {
+        "2.16.840.1.101.3.4.2.1" => 32,
+        "2.16.840.1.101.3.4.2.2" => 48,
+        _ => 64,
+    };
 
     // HashAlgorithm ::= AlgorithmIdentifier with absent or NULL parameters.
     private static string ReadHash(AsnReader reader)
