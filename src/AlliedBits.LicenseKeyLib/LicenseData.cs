@@ -83,12 +83,15 @@ public sealed record LicenseData
     /// <summary>
     /// Gets opaque product data of 1 to 1024 bytes, or <see langword="null"/> when not set. It is informational for
     /// the library and not secret; the product defines its layout and enforces it. Setting the property stores a
-    /// private copy.
+    /// private copy. No value and an empty value both mean "not set": a <see langword="null"/> array, an empty array
+    /// and an empty memory all leave the property <see langword="null"/>, and such data is never encoded in a key.
     /// </summary>
     public ReadOnlyMemory<byte>? CustomData
     {
         get => _customData is null ? default(ReadOnlyMemory<byte>?) : new ReadOnlyMemory<byte>(_customData);
-        init => _customData = value?.ToArray();
+
+        // A null byte[] converts to an empty ReadOnlyMemory<byte>, not to null; both mean "not set".
+        init => _customData = value is { IsEmpty: false } bytes ? bytes.ToArray() : null;
     }
 
     /// <summary>

@@ -323,8 +323,7 @@ internal static class LicenseJson
             MinimumMajorVersion = d.MinimumMajorVersion,
             MajorVersionLimit = d.MajorVersionLimit,
             OrderInformation = d.OrderInformation,
-            // The cast matters: a null byte[] converts to an empty ReadOnlyMemory, not to "no custom data".
-            CustomData = d.CustomData is null ? null : (ReadOnlyMemory<byte>?)Convert.FromHexString(d.CustomData),
+            CustomData = d.CustomData is null ? null : Convert.FromHexString(d.CustomData),
         };
     }
 

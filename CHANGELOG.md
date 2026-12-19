@@ -30,6 +30,8 @@ All notable changes to this project are documented in this file. The format is b
   so that it is the same on every platform: signatures with SHA-256 or stronger (RSA PKCS#1 v1.5, RSA-PSS or ECDSA),
   RSA keys of at least 2048 bits, EC keys on P-256, P-384 or P-521. Weaker chains are refused with
   `SignerNotAuthorized` `weak-algorithm`, and `LicenseTrustPolicyBuilder` refuses such a root.
+- `LicenseData.CustomData` treats no value and an empty value alike: a null `byte[]`, an empty array and empty
+  memory all leave it not set, so the generator accepts them and writes no field 8.
 - Frozen compatibility vectors (`testvectors/v1`), property-based tests and a mutation fuzzer.
 - Sample issuing tool and checker, and documentation: format specification, validation, generation, certificates,
   integration, trust model, cryptographic design, threat model, OpenSSL PKI, rotation, identifiers and building.

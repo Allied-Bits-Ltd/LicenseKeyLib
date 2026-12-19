@@ -195,11 +195,47 @@ public class LicenseKeyGeneratorTests
         Assert.Equal("bad-text:order-information:empty", Code(ex));
     }
 
-    [Fact]
-    public void Empty_custom_data_is_refused()
+    public static TheoryData<string> NoCustomData() => ["null-array", "empty-array", "empty-memory"];
+
+    [Theory]
+    [MemberData(nameof(NoCustomData))]
+    public void Null_or_empty_custom_data_is_accepted_and_not_encoded(string kind)
     {
-        var ex = Refuse(Basic() with { CustomData = ReadOnlyMemory<byte>.Empty });
+        byte[]? none = null;
+        var data = kind switch
+        {
+            "null-array" => Basic() with { CustomData = none },
+            "empty-array" => Basic() with { CustomData = Array.Empty<byte>() },
+            _ => Basic() with { CustomData = ReadOnlyMemory<byte>.Empty },
+        };
+
+        using var pki = TestPki.Create();
+        using var signer = NewSigner(pki);
+        var generator = new LicenseKeyGenerator(signer, Options(pki));
+        var binary = generator.GenerateBinary(data);
+        var plain = generator.GenerateBinary(Basic());
+
+        // ECDSA P-256 signatures have a fixed size, so a key without field 8 is exactly as long as one with no custom data.
+        Assert.Equal(plain.Length, binary.Length);
+        var result = new LicenseKeyValidator(Policy(pki)).ValidateBinary(binary);
+        Assert.Equal(LicenseValidationStatus.Authentic, result.Status);
+        Assert.Null(result.License!.Data.CustomData);
+        Assert.Equal(Basic(), result.License.Data);
+        Assert.Equal(BodyOf(Basic()), BodyOf(data));
+    }
+
+    [Fact]
+    public void Custom_data_over_1024_bytes_is_refused()
+    {
+        var ex = Refuse(Basic() with { CustomData = new byte[1025] });
         Assert.Equal("out-of-range:custom-data", Code(ex));
+    }
+
+    private static byte[] BodyOf(LicenseData data)
+    {
+        var writer = new System.Buffers.ArrayBufferWriter<byte>();
+        BodyCodec.Write(data, writer);
+        return writer.WrittenSpan.ToArray();
     }
 
     [Fact]

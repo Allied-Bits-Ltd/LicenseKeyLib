@@ -67,7 +67,7 @@ string key = generator.Generate(data, LicenseKeyTextFormat.Grouped);
 | `MinimumMajorVersion` | no | 0 or more |
 | `MajorVersionLimit` | no | 1 or more; above `MinimumMajorVersion` |
 | `OrderInformation` | no | Free text for the issuer, same rules as the name; never empty (null means not set) |
-| `CustomData` | no | 1–1024 bytes, the product's own layout; never empty (null means not set). The record keeps a private copy. |
+| `CustomData` | no | 1–1024 bytes, the product's own layout. Null, a null `byte[]` and empty bytes all mean "not set": the property reads as null and the key has no field 8. The record keeps a private copy. |
 | `Extensions` | no | Non-critical fields 9–1023, ascending; for fields this version does not know |
 
 `IssueDate` and `Seats` have no defaults on purpose: a caller who forgets them gets a compile error, not a licence
@@ -130,7 +130,7 @@ The generator never puts values from the data into an exception. Messages start 
 
 | Exception | Detail code | Cause |
 |---|---|---|
-| `ArgumentException` | `out-of-range:<field>` | A value outside its range (`product-id`, `license-type-id`, `license-id`, `issue-date`, `seats`, `expiration-date`, `cooldown-days`, `update-eligibility-end-date`, `eligible-release-date-limit`, `minimum-major-version`, `major-version-limit`, `custom-data`). |
+| `ArgumentException` | `out-of-range:<field>` | A value outside its range (`product-id`, `license-type-id`, `license-id`, `issue-date`, `seats`, `expiration-date`, `cooldown-days`, `update-eligibility-end-date`, `eligible-release-date-limit`, `minimum-major-version`, `major-version-limit`, `custom-data` (over 1024 bytes)). |
 | | `bad-text:<field>:<reason>` | The name or order information breaks a text rule: `empty`, `invalid-utf16`, `too-many-characters`, `control-character`, `bidi-character`, `noncharacter`, `surrounding-whitespace`, `not-nfc`. |
 | | `expiration-before-issue`, `cooldown-without-expiration`, `limit-not-above-minimum` | A combination rule. |
 | | `extension-number`, `extension-order`, `extension-size` | An extension below 9 or above 1023, out of order, or over 1024 bytes. |

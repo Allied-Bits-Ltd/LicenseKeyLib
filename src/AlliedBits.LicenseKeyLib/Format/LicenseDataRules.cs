@@ -86,7 +86,8 @@ internal static class LicenseDataRules
             }
         }
 
-        if (data.CustomData is { } custom && (custom.Length < 1 || custom.Length > FormatConstants.MaxFieldBytes))
+        // Empty custom data cannot occur: LicenseData stores it as not set.
+        if (data.CustomData is { } custom && custom.Length > FormatConstants.MaxFieldBytes)
         {
             return "out-of-range:custom-data";
         }

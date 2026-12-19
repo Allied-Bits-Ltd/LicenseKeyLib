@@ -39,7 +39,6 @@ public class LicenseDataRulesTests
         { "out-of-range:major-version-limit", d => d with { MajorVersionLimit = 0 } },
         { "limit-not-above-minimum", d => d with { MinimumMajorVersion = 3, MajorVersionLimit = 3 } },
         { "limit-not-above-minimum", d => d with { MinimumMajorVersion = 4, MajorVersionLimit = 3 } },
-        { "out-of-range:custom-data", d => d with { CustomData = ReadOnlyMemory<byte>.Empty } },
         { "out-of-range:custom-data", d => d with { CustomData = new byte[1025] } },
         { "bad-text:order-information:surrounding-whitespace", d => d with { OrderInformation = " x" } },
         { "bad-text:order-information:empty", d => d with { OrderInformation = string.Empty } },
@@ -102,6 +101,34 @@ public class LicenseDataRulesTests
     }
 
     [Fact]
+    public void CustomData_from_a_null_array_is_not_set()
+    {
+        byte[]? none = null;
+        var data = Baseline() with { CustomData = none };
+        Assert.Null(data.CustomData);
+        Assert.Null(LicenseDataRules.Check(data));
+    }
+
+    [Fact]
+    public void Empty_CustomData_is_not_set()
+    {
+        Assert.Null((Baseline() with { CustomData = Array.Empty<byte>() }).CustomData);
+        Assert.Null((Baseline() with { CustomData = ReadOnlyMemory<byte>.Empty }).CustomData);
+        Assert.Null((Baseline() with { CustomData = new byte[] { 1, 2 }.AsMemory(1, 0) }).CustomData);
+        Assert.Null(LicenseDataRules.Check(Baseline() with { CustomData = Array.Empty<byte>() }));
+        Assert.Contains("CustomData = (none)", (Baseline() with { CustomData = Array.Empty<byte>() }).ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CustomData_set_to_null_with_with_clears_it()
+    {
+        var data = Baseline() with { CustomData = new byte[] { 1 } };
+        Assert.NotNull(data.CustomData);
+        Assert.Null((data with { CustomData = null }).CustomData);
+        Assert.Equal(Baseline(), data with { CustomData = null });
+    }
+
+    [Fact]
     public void Extensions_are_copied_on_init_and_null_means_empty()
     {
         var source = new List<LicenseExtension> { new(9, 1UL) };
@@ -138,7 +165,10 @@ public class LicenseDataRulesTests
         Assert.NotEqual(a, a with { Extensions = [new LicenseExtension(9, 1UL)] });
         Assert.NotEqual(a, a with { Extensions = [new LicenseExtension(9, 2UL), new LicenseExtension(10, new byte[] { 5 })] });
         Assert.NotEqual(a, a with { Seats = 6 });
-        Assert.NotEqual(Baseline() with { CustomData = ReadOnlyMemory<byte>.Empty }, Baseline());
+        Assert.Equal(Baseline() with { CustomData = ReadOnlyMemory<byte>.Empty }, Baseline());
+        Assert.Equal((Baseline() with { CustomData = ReadOnlyMemory<byte>.Empty }).GetHashCode(), Baseline().GetHashCode());
+        Assert.Equal(Baseline() with { CustomData = (byte[]?)null }, Baseline());
+        Assert.Equal((Baseline() with { CustomData = (byte[]?)null }).GetHashCode(), Baseline().GetHashCode());
         Assert.Equal(new LicenseExtension(9, new byte[] { 1 }), new LicenseExtension(9, new byte[] { 1 }));
         Assert.NotEqual(new LicenseExtension(9, 0UL), new LicenseExtension(9, ReadOnlySpan<byte>.Empty));
     }
