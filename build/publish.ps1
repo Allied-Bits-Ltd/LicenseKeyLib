@@ -17,11 +17,16 @@
   It then lists what is on nuget.org already and what will be pushed, and asks you to type "publish <version>".
   A version that nuget.org already has is skipped and reported; nuget.org does not allow replacing it.
 
-  The API key is never passed on a command line. It is read from the environment variable
-  LICENSEKEYLIB_NUGET_API_KEY, or prompted for (typed hidden) when the variable is not set, and goes to nuget.org only
-  in the X-NuGet-ApiKey header of the upload. Create the key on nuget.org with the scope "Push new packages and package
-  versions", a glob pattern that includes AlliedBits.LicenseKeyLib*, and the package owner of the account that owns the
-  packages. The script uploads with HttpClient itself because no nuget tool takes the key from the environment.
+  The API key is never passed on a command line, and these scripts never read or print it. It comes from, in order:
+    1. the environment variable LICENSEKEYLIB_NUGET_API_KEY: the script uploads with HttpClient itself and sends the key
+       only in the X-NuGet-ApiKey header;
+    2. the key stored in your user NuGet.config by nuget.exe (as in the owner's other release scripts): store it once with
+           nuget setapikey <key> -Source https://api.nuget.org/v3/index.json
+       nuget.exe, found on PATH or named by LICENSEKEYLIB_NUGET_EXE, then does the push (and pushes the symbols package
+       with it); the .NET CLI has no setapikey command;
+    3. a hidden prompt, when neither exists (or no key is stored for nuget.org): HttpClient as in 1.
+  Create the key on nuget.org with the scope "Push new packages and package versions", a glob pattern that includes
+  AlliedBits.LicenseKeyLib*, and the package owner of the account that owns the packages.
 
   The packages are pushed in dependency order (AlliedBits.LicenseKeyLib first), each followed by its symbols package.
 
@@ -95,6 +100,10 @@ Write-Host "To be published to ${source}:"
 foreach ($pkg in $script:Packages) {
     Write-Host "  $($pkg.Id) $version$(if ($onNuGet[$pkg.Id]) { '  (already on nuget.org: will be skipped)' })"
 }
+$keySource = if (-not [string]::IsNullOrWhiteSpace($env:LICENSEKEYLIB_NUGET_API_KEY)) { 'the environment variable LICENSEKEYLIB_NUGET_API_KEY' }
+    elseif (Get-NuGetExe) { "the key stored in NuGet, pushed with $(Get-NuGetExe)" }
+    else { 'a hidden prompt (no nuget.exe found)' }
+Write-Host "API key: $keySource"
 Write-Host ''
 if ($DryRun) { Write-Host 'Dry run: all checks passed; nothing was uploaded.'; exit 0 }
 if (@($script:Packages | Where-Object { -not $onNuGet[$_.Id] }).Count -eq 0) { Write-Host "Both packages are already on nuget.org; nothing to do."; exit 0 }
@@ -104,20 +113,44 @@ $phrase = "publish $version"
 $answer = Read-Host "Type '$phrase' to upload to nuget.org (anything else cancels)"
 if ($answer -ne $phrase) { Write-Host 'Cancelled; nothing was published.'; exit 1 }
 
-# The API key: the environment, else a hidden prompt. It is only ever used as an HTTP header.
+# Where the key comes from (see the description): the environment, the key stored by nuget.exe, or a prompt.
+$nugetExe = $null
 $apiKey = $env:LICENSEKEYLIB_NUGET_API_KEY
-if ([string]::IsNullOrWhiteSpace($apiKey)) {
-    $secure = Read-Host 'nuget.org API key (input is hidden)' -AsSecureString
-    $apiKey = ConvertFrom-SecureString -SecureString $secure -AsPlainText
+if (-not [string]::IsNullOrWhiteSpace($apiKey)) { $apiKey = $apiKey.Trim(); Write-Host 'API key: from LICENSEKEYLIB_NUGET_API_KEY.' }
+else {
+    $apiKey = $null
+    $nugetExe = Get-NuGetExe
+    if ($nugetExe) { Write-Host "API key: the one stored in NuGet, pushed with $nugetExe." }
 }
-if ([string]::IsNullOrWhiteSpace($apiKey)) { throw 'No API key given; nothing was published.' }
-$apiKey = $apiKey.Trim()
+$packageUrl = $null
+$symbolUrl = $null
 
-$packageUrl = Get-NuGetServiceUrl $source @('PackagePublish/2.0.0')
-$symbolUrl = Get-NuGetServiceUrl $source @('SymbolPackagePublish/4.9.0')
-if (-not $packageUrl -or -not $symbolUrl) { throw 'nuget.org did not list its push endpoints.' }
+function Read-ApiKey {
+    $secure = Read-Host 'nuget.org API key (input is hidden)' -AsSecureString
+    $key = ConvertFrom-SecureString -SecureString $secure -AsPlainText
+    if ([string]::IsNullOrWhiteSpace($key)) { throw 'No API key given; nothing more was published.' }
+    return $key.Trim()
+}
 
 foreach ($pkg in $script:Packages) {
+    $nupkg = Join-Path $dir "$($pkg.Id).$version.nupkg"
+    if ($nugetExe) {
+        $result = Invoke-NuGetExePush $nugetExe $nupkg $source
+        if ($result -eq 'NoKey') {
+            Write-Host "No API key is stored for $source (store one with: nuget setapikey <key> -Source $source)."
+            $nugetExe = $null
+        } else {
+            if ($result -eq 'Exists') { Write-Host "$($pkg.Id) $version already exists on nuget.org; skipped." }
+            else { Write-Host "Pushed $($pkg.Id) $version." }
+            continue
+        }
+    }
+    if (-not $apiKey) { $apiKey = Read-ApiKey }
+    if (-not $packageUrl) {
+        $packageUrl = Get-NuGetServiceUrl $source @('PackagePublish/2.0.0')
+        $symbolUrl = Get-NuGetServiceUrl $source @('SymbolPackagePublish/4.9.0')
+        if (-not $packageUrl -or -not $symbolUrl) { throw 'nuget.org did not list its push endpoints.' }
+    }
     foreach ($file in "$($pkg.Id).$version.nupkg", "$($pkg.Id).$version.snupkg") {
         $url = if ($file.EndsWith('.snupkg')) { $symbolUrl } else { $packageUrl }
         $result = Invoke-NuGetPush $url (Join-Path $dir $file) $apiKey

@@ -177,13 +177,26 @@ strictest form (`-FullStrongName`, `-RequireAbsoluteReadmeLinks`, the commit of 
 NuGet signature of both packages, and checks that the commit is on the GitHub remote's `main`. It reads which versions
 nuget.org already has and skips what is there; nuget.org does not allow replacing a version.
 
-The API key is never a command-line argument. The script reads it from the environment variable
-`LICENSEKEYLIB_NUGET_API_KEY`, or asks for it (input hidden) when the variable is not set, and sends it only in the
-`X-NuGet-ApiKey` header of the upload. Create the key on nuget.org with the scope "Push new packages and package
+The API key is never a command-line argument and never printed. It comes from, in this order:
+
+1. The environment variable `LICENSEKEYLIB_NUGET_API_KEY`: the script uploads with `HttpClient` itself (`PUT` of a
+   multipart form, as the NuGet clients do) and sends the key only in the `X-NuGet-ApiKey` header.
+2. The key stored in NuGet, as in the owner's other release scripts. Store it once, encrypted in your user
+   `NuGet.config`, with `nuget.exe` (the .NET CLI has no `setapikey` command):
+
+   ```powershell
+   nuget setapikey <key> -Source https://api.nuget.org/v3/index.json
+   ```
+
+   `publish.ps1` then pushes with `nuget.exe` (on `PATH`, or named by `LICENSEKEYLIB_NUGET_EXE`), which uses the stored
+   key and pushes the symbols package next to each `.nupkg`. This is the usual way.
+3. A hidden prompt, when there is no variable and no `nuget.exe`, or when `nuget.exe` has no key stored for nuget.org
+   (nothing has been sent at that point). It uploads with `HttpClient` as in 1.
+
+`-DryRun` says which source it would use. Create the key on nuget.org with the scope "Push new packages and package
 versions", a glob pattern that covers `AlliedBits.LicenseKeyLib*`, and the owner account that owns the packages; give
-it a short expiry. The script uploads the packages itself (`PUT` of a multipart form, as the NuGet clients do), because
-`dotnet nuget push` takes the key only as an argument. It pushes `AlliedBits.LicenseKeyLib` first, then
-`AlliedBits.LicenseKeyLib.Generation`, each followed by its symbols package.
+it a short expiry. The script pushes `AlliedBits.LicenseKeyLib` first, then `AlliedBits.LicenseKeyLib.Generation`, each
+followed by its symbols package.
 
 ## Packages
 

@@ -115,3 +115,33 @@ function Invoke-NuGetPush([string]$Url, [string]$File, [string]$ApiKey) {
         $client.Dispose()
     }
 }
+
+# The nuget.exe that pushes with the API key stored by 'nuget setapikey' (LICENSEKEYLIB_NUGET_EXE, else nuget on PATH),
+# or $null. The key stays inside nuget.exe: it is encrypted in the user's NuGet.config and never read by these scripts.
+function Get-NuGetExe {
+    $exe = if ($env:LICENSEKEYLIB_NUGET_EXE) { $env:LICENSEKEYLIB_NUGET_EXE } else { (Get-Command nuget -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+    if ($exe -and (Test-Path -LiteralPath $exe)) { return $exe }
+    if ($env:LICENSEKEYLIB_NUGET_EXE) { throw "LICENSEKEYLIB_NUGET_EXE names '$($env:LICENSEKEYLIB_NUGET_EXE)', which does not exist." }
+    return $null
+}
+
+# Pushes a .nupkg with nuget.exe and the stored key; nuget.exe pushes the .snupkg next to it to the symbol server too.
+# Returns 'Created', 'Exists' (a version nuget.org already has) or 'NoKey' (no key stored for the source; nothing was
+# sent). Anything else throws, with an explanation of a 403 (a rejected key).
+function Invoke-NuGetExePush([string]$Exe, [string]$Package, [string]$Source) {
+    $log = @(& $Exe push $Package -Source $Source -SkipDuplicate -NonInteractive 2>&1 | ForEach-Object { "$_" })
+    $rc = $LASTEXITCODE
+    $log | ForEach-Object { Write-Host $_ }
+    $text = $log -join "`n"
+    if ($text -match 'No API Key was provided|no API Key could be found') { return 'NoKey' }
+    if ($rc -ne 0) {
+        if ($text -match '\b403\b|Forbidden') {
+            throw ('nuget.org rejected the stored API key (403). On nuget.org, check that the key has not expired, that its scope allows ' +
+                'pushing new package versions, that its glob pattern includes this package, and that its owner is the account that ' +
+                "owns the package; then store it again with: nuget setapikey <key> -Source $Source")
+        }
+        throw "Pushing $(Split-Path -Leaf $Package) failed (exit $rc); see the output above."
+    }
+    if ($text -match 'already exists') { return 'Exists' }
+    return 'Created'
+}
