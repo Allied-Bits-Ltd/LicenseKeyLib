@@ -15,6 +15,12 @@ All notable changes to this project are documented in this file. The format is b
   `unsupported-key-format`; a key that matches no certificate is `key-mismatch`.
 - The `LicenseKeyGen` sample accepts `--cert <file> --key <file>` as an alternative to `--pfx`; the password is asked
   for only when the key is encrypted.
+- `LicenseKeyGenerator.Validate(data)`: runs the checks of `GenerateBinary` (normalization, the signer's EKU and
+  validity on the issue date, the data and structure rules) without signing, and returns a
+  `LicenseGenerationValidation` with `IsValid` and the detail codes of every failing step instead of throwing.
+  `GenerateBinary` is unchanged and still refuses with the first problem.
+- The `LicenseKeyGen` sample accepts `--check` instead of `--out`: it prints the detail codes from `Validate` and
+  writes no key.
 
 ### Changed
 

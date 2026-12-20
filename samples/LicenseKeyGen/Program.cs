@@ -15,19 +15,21 @@ const string Usage = """
     Usage:
       LicenseKeyGen (--pfx <file> [--password-env <VAR>] | --cert <file> --key <file> [--password-env <VAR>]
                      | --store <CurrentUser|LocalMachine> --thumbprint <hex>)
-                    --eku <oid> --in <licence.json> --out <key.txt>
+                    --eku <oid> --in <licence.json> (--out <key.txt> | --check)
                     [--grouped] [--referenced] [--self-check-root <root.cer>] [--force]
 
     --cert, --key      PEM files: the signer certificate (with its CA certificates, if any) and its private key
                        (PKCS#8, encrypted PKCS#8, or an unencrypted EC or RSA key). They may be the same file.
     --self-check-root  a root certificate (DER or PEM) that the new key must validate under before it is written.
+    --check            runs the generator's checks on the description and the signer without signing, prints every
+                       problem's detail code and writes no key (the self-check needs a key, so it does not run).
     The licence description must give "seats": -1 unlimited worldwide, 0 unlimited within a country, or a count.
 
     The PFX or key password is read from the environment variable named by --password-env, or typed without echo;
     for PEM files it is needed only when the key is encrypted. It is never accepted as an argument.
     --out refuses to overwrite a file unless --force is given. --out may not be --in, --pfx, --cert or --key,
     nor a .pfx, .p12, .key, .pem or .json file.
-    Exit codes: 0 key written, 1 failure, 2 bad arguments.
+    Exit codes: 0 key written (with --check: no problem found), 1 failure, 2 bad arguments.
     """;
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h") || args.Contains("-?"))
@@ -39,7 +41,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h") || args.C
 var values = new Dictionary<string, string>(StringComparer.Ordinal);
 var flags = new HashSet<string>(StringComparer.Ordinal);
 string[] valueOptions = ["--pfx", "--cert", "--key", "--password-env", "--store", "--thumbprint", "--eku", "--in", "--out", "--self-check-root"];
-string[] flagOptions = ["--grouped", "--referenced", "--force"];
+string[] flagOptions = ["--grouped", "--referenced", "--force", "--check"];
 for (var i = 0; i < args.Length; i++)
 {
     var arg = args[i];
@@ -57,12 +59,23 @@ for (var i = 0; i < args.Length; i++)
     }
 }
 
-foreach (var required in new[] { "--eku", "--in", "--out" })
+foreach (var required in new[] { "--eku", "--in" })
 {
     if (!values.ContainsKey(required))
     {
         return BadArguments($"Missing {required}.");
     }
+}
+
+var checkOnly = flags.Contains("--check");
+if (checkOnly == values.ContainsKey("--out"))
+{
+    return BadArguments("Give one of --out or --check.");
+}
+
+if (checkOnly && (flags.Contains("--force") || flags.Contains("--grouped")))
+{
+    return BadArguments("--check writes no key and takes no --force or --grouped.");
 }
 
 var usePfx = values.ContainsKey("--pfx");
@@ -88,22 +101,25 @@ if (!useStore && values.ContainsKey("--thumbprint"))
     return BadArguments("--thumbprint belongs to --store.");
 }
 
-var outPath = values["--out"];
-var fullOut = Path.GetFullPath(outPath);
-var pathComparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-string[] refusedExtensions = [".pfx", ".p12", ".key", ".pem", ".json"];
-string[] inputOptions = ["--in", "--pfx", "--cert", "--key"];
-if (inputOptions.Any(o => values.TryGetValue(o, out var input) && string.Equals(fullOut, Path.GetFullPath(input), pathComparison))
-    || refusedExtensions.Contains(Path.GetExtension(fullOut), StringComparer.OrdinalIgnoreCase))
+var outPath = checkOnly ? string.Empty : values["--out"];
+if (!checkOnly)
 {
-    Console.Error.WriteLine("--out must not be --in, --pfx, --cert or --key, nor a key, certificate or JSON file (.pfx, .p12, .key, .pem, .json).");
-    return 1;
-}
+    var fullOut = Path.GetFullPath(outPath);
+    var pathComparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    string[] refusedExtensions = [".pfx", ".p12", ".key", ".pem", ".json"];
+    string[] inputOptions = ["--in", "--pfx", "--cert", "--key"];
+    if (inputOptions.Any(o => values.TryGetValue(o, out var input) && string.Equals(fullOut, Path.GetFullPath(input), pathComparison))
+        || refusedExtensions.Contains(Path.GetExtension(fullOut), StringComparer.OrdinalIgnoreCase))
+    {
+        Console.Error.WriteLine("--out must not be --in, --pfx, --cert or --key, nor a key, certificate or JSON file (.pfx, .p12, .key, .pem, .json).");
+        return 1;
+    }
 
-if (File.Exists(outPath) && !flags.Contains("--force"))
-{
-    Console.Error.WriteLine("The output file exists; use --force to overwrite it.");
-    return 1;
+    if (File.Exists(outPath) && !flags.Contains("--force"))
+    {
+        Console.Error.WriteLine("The output file exists; use --force to overwrite it.");
+        return 1;
+    }
 }
 
 LicenseData data;
@@ -202,6 +218,25 @@ using (signer)
         if (data.IssueDate == default)
         {
             data = data with { IssueDate = generator.Today };
+        }
+
+        if (checkOnly)
+        {
+            // The detail codes are short and never contain values from the description.
+            var check = generator.Validate(data);
+            if (check.IsValid)
+            {
+                Console.WriteLine("Check passed; no key written.");
+                return 0;
+            }
+
+            Console.Error.WriteLine("Check failed; no key written. Problems:");
+            foreach (var error in check.Errors)
+            {
+                Console.Error.WriteLine($"  {error}");
+            }
+
+            return 1;
         }
 
         var binary = generator.GenerateBinary(data);

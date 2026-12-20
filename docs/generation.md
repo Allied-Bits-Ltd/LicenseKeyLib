@@ -136,6 +136,34 @@ issue date is the generator's local date. West of UTC, a signer issued today may
 catches a signer that is not authorized under the products' policy (wrong root, missing key usage, a CA as signer). Use
 the same roots and EKU as the products.
 
+## Checking without generating
+
+`generator.Validate(data)` (since 1.1.0) runs steps 1 to 4 above without signing and reports the problems instead of
+throwing. It suits an issuing form that wants to show every problem at once, or a dry run before a batch:
+
+```csharp
+LicenseGenerationValidation check = generator.Validate(data);
+if (!check.IsValid)
+{
+    foreach (string code in check.Errors)
+    {
+        Console.Error.WriteLine(code); // for example "signer-not-valid-at-issue-date" or "out-of-range:seats"
+    }
+}
+```
+
+- `Errors` holds the detail codes that `GenerateBinary` would throw (see [Errors](#errors)), without the parameter
+  name, in check order: each text that cannot be normalized (`normalization-unavailable`), `signer-missing-eku`,
+  `signer-not-valid-at-issue-date`, then the first problem of the data and structure rules (step 4 reports one code,
+  as `GenerateBinary` does). `GenerateBinary` stops at the first of them.
+- When a text cannot be normalized, step 4 is skipped: on the unnormalized text it could report a problem that
+  normalization would remove.
+- Nothing is signed: the signer's `Sign` is not called, so the self-check (step 6) and the signature length do not
+  run. A valid result therefore does not promise that `GenerateBinary` succeeds; the signing provider or the
+  self-check can still refuse.
+- `Validate` throws `ArgumentNullException` for null data and lets provider exceptions pass through; it does not throw
+  for problems with the data or the signer certificate.
+
 ## Text layout
 
 | `LicenseKeyTextFormat` | Output |
