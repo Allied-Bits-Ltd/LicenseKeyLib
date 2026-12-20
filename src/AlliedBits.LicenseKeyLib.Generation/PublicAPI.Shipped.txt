@@ -29,3 +29,8 @@ AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.TimeProvider.get 
 AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.TimeProvider.init -> void
 AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SelfCheckPolicy.get -> AlliedBits.LicenseKeyLib.LicenseTrustPolicy?
 AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SelfCheckPolicy.init -> void
+static AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.FromPemFiles(string! certificatePath, string! privateKeyPath, string? password = null, AlliedBits.LicenseKeyLib.SignatureSuite? suite = null) -> AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner!
+AlliedBits.LicenseKeyLib.Generation.LicenseGenerationValidation
+AlliedBits.LicenseKeyLib.Generation.LicenseGenerationValidation.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+AlliedBits.LicenseKeyLib.Generation.LicenseGenerationValidation.IsValid.get -> bool
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGenerator.Validate(AlliedBits.LicenseKeyLib.LicenseData! data) -> AlliedBits.LicenseKeyLib.Generation.LicenseGenerationValidation!
