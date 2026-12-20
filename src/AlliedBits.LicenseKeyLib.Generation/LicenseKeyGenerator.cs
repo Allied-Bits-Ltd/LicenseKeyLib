@@ -17,7 +17,7 @@ namespace AlliedBits.LicenseKeyLib.Generation;
 /// (every code of the licence data rules, and <c>normalization-unavailable</c>); a problem with the signer or the
 /// result is an <see cref="InvalidOperationException"/> (<c>signer-missing-eku</c>,
 /// <c>signer-not-valid-at-issue-date</c>, <c>self-check-failed:&lt;Status&gt;:&lt;Detail&gt;</c>). Messages never
-/// contain values from the data.
+/// contain values from the data. <see cref="Validate"/> runs the same checks without signing and reports the codes.
 /// </remarks>
 public sealed class LicenseKeyGenerator
 {
@@ -91,24 +91,10 @@ public sealed class LicenseKeyGenerator
     /// <exception cref="InvalidOperationException">The signer lacks the EKU or is not valid on the issue date, or the self-check fails.</exception>
     public byte[] GenerateBinary(LicenseData data)
     {
-        var normalized = Normalize(data);
-        var certificate = _signer.Certificate;
-        if (!HasEku(certificate, _options.SignerEku))
-        {
-            throw new InvalidOperationException("signer-missing-eku");
-        }
+        ArgumentNullException.ThrowIfNull(data);
 
-        if (!ValidOnExactly(certificate, normalized.IssueDate))
-        {
-            throw new InvalidOperationException("signer-not-valid-at-issue-date");
-        }
-
-        var unsigned = UnsignedLicenseKey.Create(
-            normalized,
-            _signer.Suite,
-            _options.SignerMode,
-            certificate,
-            _options.SignerMode == SignerMode.Embedded ? _signer.CaCertificates : null);
+        // Without a list, the checks throw at the first problem, so they always return a key here.
+        var unsigned = Check(data, errors: null, out var normalized)!;
         var key = unsigned.Complete(_signer.Sign(unsigned.DataToSign.Span));
 
         if (_options.SelfCheckPolicy is { } policy)
@@ -129,6 +115,38 @@ public sealed class LicenseKeyGenerator
         }
 
         return key;
+    }
+
+    /// <summary>
+    /// Runs the checks of <see cref="GenerateBinary"/> (steps 1 to 4: normalization, the signer's EKU, the signer's
+    /// validity on the issue date, the data and structure rules) and reports the problems instead of throwing.
+    /// </summary>
+    /// <param name="data">The licence data; it is not changed.</param>
+    /// <returns>
+    /// The result: valid when <see cref="GenerateBinary"/> would pass the same checks, otherwise the detail codes it
+    /// would refuse with, in check order.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// Every failing step is reported, whereas <see cref="GenerateBinary"/> stops at the first: each text that cannot
+    /// be normalized (<c>normalization-unavailable</c>), then <c>signer-missing-eku</c>, then
+    /// <c>signer-not-valid-at-issue-date</c>, then the first problem of the data and structure rules (one code, such as
+    /// <c>out-of-range:seats</c> or <c>certificate-count</c>). When a text cannot be normalized, the data and structure
+    /// rules are skipped, because on the unnormalized text they could report a problem that normalization would remove.
+    /// </para>
+    /// <para>
+    /// Nothing is signed: the signer's <see cref="ILicenseSigner.Sign"/> is not called, so the self-check (step 6) and the
+    /// signature length are not checked. A valid result therefore does not guarantee that <see cref="GenerateBinary"/>
+    /// succeeds: the signing provider or the self-check can still refuse.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.</exception>
+    public LicenseGenerationValidation Validate(LicenseData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var errors = new List<string>();
+        _ = Check(data, errors, out _);
+        return new LicenseGenerationValidation(errors);
     }
 
     private static bool ProbeNormalization()
@@ -194,26 +212,121 @@ public sealed class LicenseKeyGenerator
         return arcs[0] is "0" or "1" or "2";
     }
 
+    // The detail code of a refusal: the message without the " (Parameter '...')" that ArgumentException appends.
+    private static string DetailCode(Exception exception)
+    {
+        var message = exception.Message;
+        if (exception is ArgumentException { ParamName: { } paramName })
+        {
+            var suffix = new ArgumentException(string.Empty, paramName).Message;
+            if (suffix.Length > 0 && message.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return message[..^suffix.Length].TrimEnd();
+            }
+        }
+
+        return message;
+    }
+
+    // Throws the problem when there is no list (GenerateBinary), otherwise records its detail code (Validate).
+    private static void Report(Exception? problem, List<string>? errors)
+    {
+        if (problem is null)
+        {
+            return;
+        }
+
+        if (errors is null)
+        {
+            throw problem;
+        }
+
+        errors.Add(DetailCode(problem));
+    }
+
+    // The checks shared by GenerateBinary and Validate, in this order: normalization of each text, the signer's EKU,
+    // the signer's validity on the issue date, then the data and structure rules of the core (which report only their
+    // first problem). Returns the unsigned key, or null when a problem was recorded.
+    private UnsignedLicenseKey? Check(LicenseData data, List<string>? errors, out LicenseData normalized)
+    {
+        var nameProblem = TryNormalizeText(data.LicenseeName, out var name);
+        Report(nameProblem, errors);
+        string? order = null;
+        ArgumentException? orderProblem = null;
+        if (data.OrderInformation is not null)
+        {
+            orderProblem = TryNormalizeText(data.OrderInformation, out order);
+            Report(orderProblem, errors);
+        }
+
+        normalized = data with { LicenseeName = name, OrderInformation = order };
+
+        var certificate = _signer.Certificate;
+        if (!HasEku(certificate, _options.SignerEku))
+        {
+            Report(new InvalidOperationException("signer-missing-eku"), errors);
+        }
+
+        if (!ValidOnExactly(certificate, normalized.IssueDate))
+        {
+            Report(new InvalidOperationException("signer-not-valid-at-issue-date"), errors);
+        }
+
+        // The rules would judge unnormalized text and could report a problem that normalization removes.
+        if (nameProblem is not null || orderProblem is not null)
+        {
+            return null;
+        }
+
+        UnsignedLicenseKey unsigned;
+        try
+        {
+            unsigned = UnsignedLicenseKey.Create(
+                normalized,
+                _signer.Suite,
+                _options.SignerMode,
+                certificate,
+                _options.SignerMode == SignerMode.Embedded ? _signer.CaCertificates : null);
+        }
+        catch (ArgumentException ex) when (errors is not null && ex.GetType() == typeof(ArgumentException))
+        {
+            // Only the documented refusals (detail codes); ArgumentNullException and ArgumentOutOfRangeException from a
+            // faulty custom signer propagate, as they do from GenerateBinary.
+            errors.Add(DetailCode(ex));
+            return null;
+        }
+
+        return errors is { Count: > 0 } ? null : unsigned;
+    }
+
     private string NormalizeText(string text)
     {
+        var problem = TryNormalizeText(text, out var result);
+        if (problem is not null)
+        {
+            throw problem;
+        }
+
+        return result;
+    }
+
+    private ArgumentException? TryNormalizeText(string text, out string result)
+    {
+        result = text;
         if (!_canNormalize)
         {
-            if (text.Any(c => c > 0x7F))
-            {
-                throw new ArgumentException("normalization-unavailable", nameof(text));
-            }
-
-            return text;
+            return text.Any(c => c > 0x7F) ? new ArgumentException("normalization-unavailable", nameof(text)) : null;
         }
 
         try
         {
-            return text.Normalize(NormalizationForm.FormC);
+            result = text.Normalize(NormalizationForm.FormC);
         }
         catch (ArgumentException)
         {
             // Not well-formed UTF-16: the data rules report it.
-            return text;
         }
+
+        return null;
     }
 }
