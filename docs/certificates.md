@@ -32,7 +32,7 @@ contains is an `InvalidOperationException`. Messages are short codes and never c
 | `FromCertificate` | `no-private-key`, `no-default-suite`, `key-mismatch`, `rsa-key-size`, `null-ca-certificate`, `root-in-ca-certificates` | | `ArgumentNullException` |
 | `FromStore` | malformed thumbprint (parameter `thumbprint`), `key-mismatch`, `rsa-key-size`, `null-ca-certificate`, `root-in-ca-certificates` | `certificate-not-found`, `multiple-certificates`, `no-private-key`, `no-default-suite` | `CryptographicException` when the store cannot be opened |
 | `FromPkcs12File` | `key-mismatch`, `rsa-key-size`; an empty path | `no-private-key`, `multiple-private-keys`, `no-default-suite` | `CryptographicException` when the file cannot be read, for example with a wrong password |
-| `FromPemFiles` | `password-required` (parameter `password`), `unsupported-key-format` (parameter `privateKeyPath`), `key-mismatch`, `rsa-key-size`; an empty path | `certificate-not-found`, `no-private-key`, `multiple-private-keys`, `key-mismatch`, `multiple-certificates`, `no-default-suite` | `CryptographicException` when a block cannot be decoded, for example with a wrong password; `IOException` and `UnauthorizedAccessException` when a file cannot be read |
+| `FromPemFiles` | `unsupported-encoding` (parameter of the file), `password-required` (parameter `password`), `unsupported-key-format` (parameter `privateKeyPath`), `key-mismatch`, `rsa-key-size`; an empty path | `certificate-not-found`, `no-private-key`, `multiple-private-keys`, `key-mismatch`, `multiple-certificates`, `no-default-suite` | `CryptographicException` when a block cannot be decoded, for example with a wrong password; `IOException` and `UnauthorizedAccessException` when a file cannot be read |
 
 Arguments are checked before the signer takes ownership of anything. When `FromCertificate` with
 `ownsCertificates: true` or `FromStore` refuses, it disposes the certificates it would have owned.
@@ -100,9 +100,11 @@ using var signer = CertificateLicenseSigner.FromPemFiles(
     "signer-chain.pem", "signer.p8", Environment.GetEnvironmentVariable("SIGNER_P8_PASS"));
 ```
 
+- **Both files** are ASCII or UTF-8 text. A UTF-8 byte-order mark is ignored, also before a later block (files
+  concatenated from editor-saved parts); a UTF-16 file (byte-order mark `FF FE` or `FE FF`) is refused with
+  `unsupported-encoding`.
 - **The certificate file** holds one or more `CERTIFICATE` blocks: the signer and, optionally, its CA certificates, in
-  any order. Text around the blocks (such as OpenSSL's `Bag Attributes`), other block types and a UTF-8 byte-order
-  mark are ignored.
+  any order. Text around the blocks (such as OpenSSL's `Bag Attributes`) and other block types are ignored.
 - **The key file** holds exactly one private-key block, in one of these forms:
 
   | Block | Form | Password |
@@ -118,9 +120,14 @@ using var signer = CertificateLicenseSigner.FromPemFiles(
   are ignored, so one file with the certificates and the key may be passed as both paths.
 - An encrypted key without a password is refused with `password-required` before any decryption; a wrong password
   surfaces as the platform's `CryptographicException`, which never contains the password.
-- **The signer** is the one certificate whose public key (SubjectPublicKeyInfo) matches the private key; none is
-  `key-mismatch`. The key is attached to a copy of that certificate in memory and is never written to a key container
-  (on Windows it is an ephemeral CNG key).
+- **The signer** is the certificate whose public key matches the private key. The public parameters are compared
+  (RSA modulus and exponent, EC curve and point), so equivalent encodings of the same key match. None is
+  `key-mismatch`. The same certificate listed twice counts once; two different certificates for the key (typically a
+  renewed certificate next to the old one) are `multiple-certificates`: keep only the one to sign with in the file.
+- The key is attached to a copy of that certificate with `CopyWithPrivateKey`. On Windows and Linux it stays in memory
+  and is never written to a key container (on Windows it is an ephemeral CNG key). On macOS, .NET attaches a key that
+  does not come from a keychain through a temporary keychain file, which it removes when the certificate is
+  disposed; as with PFX files, macOS needs a keychain.
 - **The CA certificates** are found on the issuer path from the signer, exactly as for PFX files above; the root and
   unrelated certificates are ignored.
 - The library clears the bytes and characters it read from the key file once the key is imported. The password string

@@ -111,7 +111,10 @@ CI. Before it:
 
 1. Give the version's entry in `CHANGELOG.md` its date, and merge everything into `main`.
 2. Run the whole test suite on Windows, macOS and Linux, and run the fuzzer ([Fuzzing](#fuzzing)).
-3. Make sure the README links are absolute (the packed README is shown on nuget.org without the repository; a relative
+3. Check `PackageValidationBaselineVersion` in both `src` projects: it names the last published version, and
+   `dotnet pack` fails if the new packages break compatibility with it. Raise it to the version just released after
+   each release (it needs that version on nuget.org to restore).
+4. Make sure the README links are absolute (the packed README is shown on nuget.org without the repository; a relative
    link is a warning in `release.ps1` and an error in `publish.ps1`).
 
 Then, in this order:

@@ -61,10 +61,12 @@ from four sources; [certificates.md](certificates.md) describes each, with its e
 | `FromCertificate(certificate, caCertificates, ownsCertificates, suite)` | An `X509Certificate2` with a private key from anywhere |
 
 `FromPemFiles` takes as signer the certificate whose public key matches the key, and embeds the certificates on the
-issuer path from it, never the root. Its own detail codes: `password-required` (an encrypted key and a null password)
+issuer path from it, never the root. The files must be ASCII or UTF-8. Its own detail codes: `unsupported-encoding` (a UTF-16 file),
+`password-required` (an encrypted key and a null password)
 and `unsupported-key-format` (a legacy `Proc-Type: 4,ENCRYPTED` key or another key type) as `ArgumentException`;
 `certificate-not-found`, `no-private-key`, `multiple-private-keys`, `key-mismatch` (no certificate has the key's
-public key) and `multiple-certificates` as `InvalidOperationException`. A wrong password is the platform's
+public key) and `multiple-certificates` (two different certificates for the key, such as a renewed one) as
+`InvalidOperationException`. A wrong password is the platform's
 `CryptographicException`; no message contains the password or key material.
 
 ## The licence data

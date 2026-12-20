@@ -16,6 +16,12 @@ All notable changes to this project are documented in this file. The format is b
 - The `LicenseKeyGen` sample accepts `--cert <file> --key <file>` as an alternative to `--pfx`; the password is asked
   for only when the key is encrypted.
 
+### Changed
+
+- Nothing in `AlliedBits.LicenseKeyLib`: it has no API or behaviour changes in 1.1.0 and is versioned together with
+  `AlliedBits.LicenseKeyLib.Generation`.
+- Both packages are checked against the published 1.0.0 for compatibility when they are packed.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added

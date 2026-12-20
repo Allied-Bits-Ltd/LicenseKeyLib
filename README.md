@@ -6,7 +6,9 @@ signing key. Keys are issued offline, signed with an X.509 certificate's private
 root certificates that the product pins. The key format is fully specified, so that keys issued today validate with
 library versions released years from now.
 
-**Status: pre-release.** Version 1.0.0 is not yet published.
+**Status:** version 1.0.0 is published on nuget.org:
+[AlliedBits.LicenseKeyLib](https://www.nuget.org/packages/AlliedBits.LicenseKeyLib) and
+[AlliedBits.LicenseKeyLib.Generation](https://www.nuget.org/packages/AlliedBits.LicenseKeyLib.Generation).
 
 ## Packages
 
