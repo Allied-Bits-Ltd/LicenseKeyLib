@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace AlliedBits.LicenseKeyLib.Generation;
 
@@ -13,12 +14,15 @@ namespace AlliedBits.LicenseKeyLib.Generation;
 /// <remarks>
 /// Errors: a problem with an argument the caller passed (no private key on the certificate given to
 /// <see cref="FromCertificate"/>, a refused CA list or suite) is an <see cref="ArgumentException"/>; a problem with the
-/// content of a store or file (<see cref="FromStore"/>, <see cref="FromPkcs12File"/>) is an
+/// content of a store or file (<see cref="FromStore"/>, <see cref="FromPkcs12File"/>, <see cref="FromPemFiles"/>) is an
 /// <see cref="InvalidOperationException"/>. Null or malformed arguments are refused before the signer takes ownership
 /// of anything; a certificate list that is refused afterwards is disposed when the signer would own it.
 /// </remarks>
 public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
 {
+    private const string EcOid = "1.2.840.10045.2.1";
+    private const string RsaOid = "1.2.840.113549.1.1.1";
+
     private readonly ECDsa? _ecdsa;
     private readonly RSA? _rsa;
     private readonly bool _ownsCertificates;
@@ -168,35 +172,99 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
             var signer = withKey[0];
             kept.Add(signer);
             pool.Remove(signer);
-
-            var cas = new List<X509Certificate2>();
-            var current = signer;
-            while (true)
-            {
-                if (IsSelfIssued(current))
-                {
-                    break;
-                }
-
-                var issuer = pool.FirstOrDefault(c =>
-                    !IsSelfIssued(c) && c.SubjectName.RawData.AsSpan().SequenceEqual(current.IssuerName.RawData));
-                if (issuer is null)
-                {
-                    break;
-                }
-
-                pool.Remove(issuer);
-                kept.Add(issuer);
-                cas.Add(issuer);
-                current = issuer;
-            }
-
-            var result = Create(signer, [.. cas], true, suite, fromContent: true);
+            var cas = TakeIssuerPath(signer, pool, kept);
+            var result = Create(signer, cas, true, suite, fromContent: true);
             kept.Clear();
             return result;
         }
         finally
         {
+            DisposeAll(null, kept);
+            DisposeAll(null, pool);
+        }
+    }
+
+    /// <summary>Creates a signer from a PEM certificate file and a PEM private-key file.</summary>
+    /// <param name="certificatePath">
+    /// A file with one or more <c>CERTIFICATE</c> blocks: the signer certificate and, optionally, its CA certificates in
+    /// any order. Text around the blocks, other block types and a UTF-8 byte-order mark are ignored.
+    /// </param>
+    /// <param name="privateKeyPath">
+    /// A file with exactly one private-key block: PKCS#8 (<c>PRIVATE KEY</c>), encrypted PKCS#8
+    /// (<c>ENCRYPTED PRIVATE KEY</c>), or an unencrypted traditional <c>EC PRIVATE KEY</c> or <c>RSA PRIVATE KEY</c>.
+    /// Other block types are ignored, so the same file may be passed for both paths.
+    /// </param>
+    /// <param name="password">The password of an encrypted PKCS#8 key; ignored for an unencrypted key.</param>
+    /// <param name="suite">The suite; when <see langword="null"/>, the default for the key.</param>
+    /// <returns>
+    /// The signer, which owns the certificates it keeps. The signer certificate is the one whose public key matches the
+    /// private key. The CA certificates are the non-self-issued certificates that lead from the signer towards the root;
+    /// the root is not embedded, and other certificates are ignored.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// A path is null or empty, the key is encrypted and the password is null (<c>password-required</c>), the key is in
+    /// another format (<c>unsupported-key-format</c>, for example a legacy <c>Proc-Type: 4,ENCRYPTED</c> key), or the suite
+    /// does not fit the key.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// No certificate (<c>certificate-not-found</c>), no key block or several (<c>no-private-key</c>,
+    /// <c>multiple-private-keys</c>), no certificate or several with the key's public key (<c>key-mismatch</c>,
+    /// <c>multiple-certificates</c>), or no default suite (<c>no-default-suite</c>).
+    /// </exception>
+    /// <exception cref="CryptographicException">A block cannot be decoded, for example because the password is wrong.</exception>
+    /// <exception cref="IOException">A file cannot be read.</exception>
+    public static CertificateLicenseSigner FromPemFiles(
+        string certificatePath,
+        string privateKeyPath,
+        string? password = null,
+        SignatureSuite? suite = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(certificatePath);
+        ArgumentException.ThrowIfNullOrEmpty(privateKeyPath);
+
+        var pool = ReadPemCertificates(certificatePath);
+        var kept = new List<X509Certificate2>();
+        AsymmetricAlgorithm? key = null;
+        try
+        {
+            if (pool.Count == 0)
+            {
+                throw new InvalidOperationException("certificate-not-found");
+            }
+
+            key = ReadPemPrivateKey(privateKeyPath, password, pool);
+            var publicKey = key.ExportSubjectPublicKeyInfo();
+            var matches = pool.Where(c => c.PublicKey.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(publicKey)).ToList();
+            if (matches.Count == 0)
+            {
+                throw new InvalidOperationException("key-mismatch");
+            }
+
+            if (matches.Count > 1)
+            {
+                throw new InvalidOperationException("multiple-certificates");
+            }
+
+            var publicOnly = matches[0];
+            pool.Remove(publicOnly);
+            kept.Add(publicOnly);
+            var signer = key switch
+            {
+                ECDsa ecdsa => publicOnly.CopyWithPrivateKey(ecdsa),
+                _ => publicOnly.CopyWithPrivateKey((RSA)key),
+            };
+            kept.Add(signer);
+            var cas = TakeIssuerPath(signer, pool, kept);
+            kept.Remove(publicOnly);
+            publicOnly.Dispose();
+
+            var result = Create(signer, cas, true, suite, fromContent: true);
+            kept.Clear();
+            return result;
+        }
+        finally
+        {
+            key?.Dispose();
             DisposeAll(null, kept);
             DisposeAll(null, pool);
         }
@@ -338,6 +406,181 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
         }
     }
 
+    /// <summary>
+    /// Moves the non-self-issued certificates that lead from the signer towards the root from the pool to
+    /// <paramref name="kept"/>, and returns them in that order. A self-issued signer has no CA certificates.
+    /// </summary>
+    private static X509Certificate2[] TakeIssuerPath(X509Certificate2 signer, List<X509Certificate2> pool, List<X509Certificate2> kept)
+    {
+        var cas = new List<X509Certificate2>();
+        var current = signer;
+        while (!IsSelfIssued(current))
+        {
+            var issuer = pool.FirstOrDefault(c =>
+                !IsSelfIssued(c) && c.SubjectName.RawData.AsSpan().SequenceEqual(current.IssuerName.RawData));
+            if (issuer is null)
+            {
+                break;
+            }
+
+            pool.Remove(issuer);
+            kept.Add(issuer);
+            cas.Add(issuer);
+            current = issuer;
+        }
+
+        return [.. cas];
+    }
+
+    /// <summary>Reads a text file as UTF-8, with every byte-order mark (U+FEFF) turned into a line break.</summary>
+    /// <remarks>The caller clears the returned characters; the raw bytes are cleared here.</remarks>
+    private static char[] ReadPemText(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        try
+        {
+            var text = Encoding.UTF8.GetChars(bytes);
+            text.AsSpan().Replace('\uFEFF', '\n');
+            return text;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
+    }
+
+    private static List<X509Certificate2> ReadPemCertificates(string certificatePath)
+    {
+        var text = ReadPemText(certificatePath);
+        var certificates = new List<X509Certificate2>();
+        try
+        {
+            ReadOnlySpan<char> rest = text;
+            while (PemEncoding.TryFind(rest, out var fields))
+            {
+                if (rest[fields.Label].SequenceEqual(PemLabels.Certificate))
+                {
+                    var der = new byte[fields.DecodedDataLength];
+                    if (!Convert.TryFromBase64Chars(rest[fields.Base64Data], der, out var written))
+                    {
+                        throw new CryptographicException("bad-certificate");
+                    }
+
+                    certificates.Add(X509CertificateLoader.LoadCertificate(der.AsSpan(0, written)));
+                }
+
+                rest = rest[fields.Location.End..];
+            }
+
+            return certificates;
+        }
+        catch
+        {
+            DisposeAll(null, certificates);
+            throw;
+        }
+        finally
+        {
+            Array.Clear(text);
+        }
+    }
+
+    private static AsymmetricAlgorithm ReadPemPrivateKey(string privateKeyPath, string? password, List<X509Certificate2> certificates)
+    {
+        var text = ReadPemText(privateKeyPath);
+        try
+        {
+            ReadOnlySpan<char> all = text;
+
+            // Legacy OpenSSL encryption puts RFC 1421 headers into the block, which PemEncoding does not find.
+            if (all.Contains("Proc-Type:", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("unsupported-key-format", nameof(privateKeyPath));
+            }
+
+            Range? block = null;
+            var label = string.Empty;
+            var offset = 0;
+            while (PemEncoding.TryFind(all[offset..], out var fields))
+            {
+                var found = all[offset..][fields.Label];
+                if (found.EndsWith("PRIVATE KEY", StringComparison.Ordinal))
+                {
+                    if (!found.SequenceEqual(PemLabels.Pkcs8)
+                        && !found.SequenceEqual(PemLabels.EncryptedPkcs8)
+                        && !found.SequenceEqual(PemLabels.EcPrivateKey)
+                        && !found.SequenceEqual(PemLabels.RsaPrivateKey))
+                    {
+                        throw new ArgumentException("unsupported-key-format", nameof(privateKeyPath));
+                    }
+
+                    if (block is not null)
+                    {
+                        throw new InvalidOperationException("multiple-private-keys");
+                    }
+
+                    block = new Range(offset + fields.Location.Start.Value, offset + fields.Location.End.Value);
+                    label = found.ToString();
+                }
+
+                offset += fields.Location.End.Value;
+            }
+
+            if (block is null)
+            {
+                throw new InvalidOperationException("no-private-key");
+            }
+
+            var encrypted = label == PemLabels.EncryptedPkcs8;
+            if (encrypted && password is null)
+            {
+                throw new ArgumentException("password-required", nameof(password));
+            }
+
+            // A traditional block names its algorithm. PKCS#8 names it inside the (possibly encrypted) structure, so try
+            // the algorithms of the certificates first; a wrong password fails for each, and the last error propagates.
+            bool[] tryEc = label switch
+            {
+                PemLabels.EcPrivateKey => [true],
+                PemLabels.RsaPrivateKey => [false],
+                _ => certificates.Any(c => c.GetKeyAlgorithm() == RsaOid) && !certificates.Any(c => c.GetKeyAlgorithm() == EcOid)
+                    ? [false, true]
+                    : [true, false],
+            };
+            var pem = all[block.Value];
+            for (var i = 0; ; i++)
+            {
+                AsymmetricAlgorithm key = tryEc[i] ? ECDsa.Create() : RSA.Create();
+                try
+                {
+                    if (encrypted)
+                    {
+                        key.ImportFromEncryptedPem(pem, password);
+                    }
+                    else
+                    {
+                        key.ImportFromPem(pem);
+                    }
+
+                    return key;
+                }
+                catch (CryptographicException) when (i < tryEc.Length - 1)
+                {
+                    key.Dispose();
+                }
+                catch
+                {
+                    key.Dispose();
+                    throw;
+                }
+            }
+        }
+        finally
+        {
+            Array.Clear(text);
+        }
+    }
+
     private static bool IsSelfIssued(X509Certificate2 c) =>
         c.SubjectName.RawData.AsSpan().SequenceEqual(c.IssuerName.RawData);
 
@@ -348,5 +591,14 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
         {
             c?.Dispose();
         }
+    }
+
+    private static class PemLabels
+    {
+        public const string Certificate = "CERTIFICATE";
+        public const string Pkcs8 = "PRIVATE KEY";
+        public const string EncryptedPkcs8 = "ENCRYPTED PRIVATE KEY";
+        public const string EcPrivateKey = "EC PRIVATE KEY";
+        public const string RsaPrivateKey = "RSA PRIVATE KEY";
     }
 }

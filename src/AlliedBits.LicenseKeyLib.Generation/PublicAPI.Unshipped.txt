@@ -1,1 +1,2 @@
 #nullable enable
+static AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.FromPemFiles(string! certificatePath, string! privateKeyPath, string? password = null, AlliedBits.LicenseKeyLib.SignatureSuite? suite = null) -> AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner!
