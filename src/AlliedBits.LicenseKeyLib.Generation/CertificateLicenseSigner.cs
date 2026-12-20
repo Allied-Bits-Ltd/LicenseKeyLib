@@ -202,17 +202,21 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
     /// the root is not embedded, and other certificates are ignored.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// A path is null or empty, the key is encrypted and the password is null (<c>password-required</c>), the key is in
+    /// A path is null or empty, a file is not ASCII or UTF-8 (<c>unsupported-encoding</c>, for a UTF-16 byte-order mark),
+    /// the key is encrypted and the password is null (<c>password-required</c>), the key is in
     /// another format (<c>unsupported-key-format</c>, for example a legacy <c>Proc-Type: 4,ENCRYPTED</c> key), or the suite
     /// does not fit the key.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No certificate (<c>certificate-not-found</c>), no key block or several (<c>no-private-key</c>,
-    /// <c>multiple-private-keys</c>), no certificate or several with the key's public key (<c>key-mismatch</c>,
-    /// <c>multiple-certificates</c>), or no default suite (<c>no-default-suite</c>).
+    /// <c>multiple-private-keys</c>), no certificate or two different certificates with the key's public key
+    /// (<c>key-mismatch</c>, <c>multiple-certificates</c>; the second is the case of a renewed certificate for the same key
+    /// in the same file, while the same certificate listed twice is taken once), or no default suite
+    /// (<c>no-default-suite</c>).
     /// </exception>
     /// <exception cref="CryptographicException">A block cannot be decoded, for example because the password is wrong.</exception>
     /// <exception cref="IOException">A file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">A file cannot be opened for reading.</exception>
     public static CertificateLicenseSigner FromPemFiles(
         string certificatePath,
         string privateKeyPath,
@@ -233,8 +237,11 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
             }
 
             key = ReadPemPrivateKey(privateKeyPath, password, pool);
-            var publicKey = key.ExportSubjectPublicKeyInfo();
-            var matches = pool.Where(c => c.PublicKey.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(publicKey)).ToList();
+            var matches = pool.Where(c => HasPublicKeyOf(c, key)).ToList();
+
+            // The same certificate listed twice (for example a chain file that starts with the signer, appended to the
+            // signer's own file) counts once; the extra copies stay in the pool and are disposed with it.
+            matches = [.. matches.DistinctBy(c => Convert.ToHexString(c.RawData))];
             if (matches.Count == 0)
             {
                 throw new InvalidOperationException("key-mismatch");
@@ -434,11 +441,16 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
 
     /// <summary>Reads a text file as UTF-8, with every byte-order mark (U+FEFF) turned into a line break.</summary>
     /// <remarks>The caller clears the returned characters; the raw bytes are cleared here.</remarks>
-    private static char[] ReadPemText(string path)
+    private static char[] ReadPemText(string path, string paramName)
     {
         var bytes = File.ReadAllBytes(path);
         try
         {
+            if (bytes is [0xFF, 0xFE, ..] or [0xFE, 0xFF, ..])
+            {
+                throw new ArgumentException("unsupported-encoding", paramName);
+            }
+
             var text = Encoding.UTF8.GetChars(bytes);
             text.AsSpan().Replace('\uFEFF', '\n');
             return text;
@@ -451,7 +463,7 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
 
     private static List<X509Certificate2> ReadPemCertificates(string certificatePath)
     {
-        var text = ReadPemText(certificatePath);
+        var text = ReadPemText(certificatePath, nameof(certificatePath));
         var certificates = new List<X509Certificate2>();
         try
         {
@@ -487,13 +499,13 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
 
     private static AsymmetricAlgorithm ReadPemPrivateKey(string privateKeyPath, string? password, List<X509Certificate2> certificates)
     {
-        var text = ReadPemText(privateKeyPath);
+        var text = ReadPemText(privateKeyPath, nameof(privateKeyPath));
         try
         {
             ReadOnlySpan<char> all = text;
 
             // Legacy OpenSSL encryption puts RFC 1421 headers into the block, which PemEncoding does not find.
-            if (all.Contains("Proc-Type:", StringComparison.OrdinalIgnoreCase))
+            if (HasLegacyEncryptedKey(all))
             {
                 throw new ArgumentException("unsupported-key-format", nameof(privateKeyPath));
             }
@@ -579,6 +591,118 @@ public sealed class CertificateLicenseSigner : ILicenseSigner, IDisposable
         {
             Array.Clear(text);
         }
+    }
+
+    /// <summary>Whether a private-key block carries a legacy <c>Proc-Type:</c> header; text outside the blocks is not searched.</summary>
+    private static bool HasLegacyEncryptedKey(ReadOnlySpan<char> text)
+    {
+        const string Begin = "-----BEGIN ";
+        const string End = "-----END ";
+        const string Dashes = "-----";
+        var rest = text;
+        while (true)
+        {
+            var begin = rest.IndexOf(Begin, StringComparison.Ordinal);
+            if (begin < 0)
+            {
+                return false;
+            }
+
+            rest = rest[(begin + Begin.Length)..];
+            var labelEnd = rest.IndexOf(Dashes, StringComparison.Ordinal);
+            if (labelEnd < 0)
+            {
+                return false;
+            }
+
+            var label = rest[..labelEnd];
+            rest = rest[(labelEnd + Dashes.Length)..];
+            var end = rest.IndexOf(End, StringComparison.Ordinal);
+            var body = end < 0 ? rest : rest[..end];
+            if (label.EndsWith("PRIVATE KEY", StringComparison.Ordinal) && body.Contains("Proc-Type:", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (end < 0)
+            {
+                return false;
+            }
+
+            rest = rest[(end + End.Length)..];
+        }
+    }
+
+    /// <summary>
+    /// Whether the certificate holds the public key of <paramref name="key"/>. The public parameters are compared, not the
+    /// SubjectPublicKeyInfo bytes, so that equivalent encodings match (an RSA AlgorithmIdentifier with or without NULL
+    /// parameters, for example). A certificate whose key cannot be read does not match.
+    /// </summary>
+    private static bool HasPublicKeyOf(X509Certificate2 certificate, AsymmetricAlgorithm key)
+    {
+        try
+        {
+            switch (key)
+            {
+                case ECDsa ecdsa:
+                {
+                    using var other = certificate.GetECDsaPublicKey();
+                    if (other is null)
+                    {
+                        return false;
+                    }
+
+                    var a = ecdsa.ExportParameters(false);
+                    var b = other.ExportParameters(false);
+                    return SameNamedCurve(a.Curve, b.Curve) && SameInteger(a.Q.X, b.Q.X) && SameInteger(a.Q.Y, b.Q.Y);
+                }
+
+                case RSA rsa:
+                {
+                    using var other = certificate.GetRSAPublicKey();
+                    if (other is null)
+                    {
+                        return false;
+                    }
+
+                    var a = rsa.ExportParameters(false);
+                    var b = other.ExportParameters(false);
+                    return SameInteger(a.Modulus, b.Modulus) && SameInteger(a.Exponent, b.Exponent);
+                }
+
+                default:
+                    return false;
+            }
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    private static bool SameNamedCurve(ECCurve a, ECCurve b)
+    {
+        if (!a.IsNamed || !b.IsNamed)
+        {
+            return false;
+        }
+
+        return a.Oid.Value is { } x && b.Oid.Value is { } y
+            ? x == y
+            : string.Equals(a.Oid.FriendlyName, b.Oid.FriendlyName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Compares two unsigned big-endian integers, ignoring leading zero bytes.</summary>
+    private static bool SameInteger(byte[]? a, byte[]? b)
+    {
+        if (a is null || b is null)
+        {
+            return false;
+        }
+
+        var x = a.AsSpan().TrimStart((byte)0);
+        var y = b.AsSpan().TrimStart((byte)0);
+        return x.SequenceEqual(y);
     }
 
     private static bool IsSelfIssued(X509Certificate2 c) =>

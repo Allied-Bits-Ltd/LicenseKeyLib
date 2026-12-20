@@ -369,4 +369,129 @@ public sealed class CertificateLicenseSignerPemTests : IDisposable
         Assert.Equal(LicenseValidationStatus.Authentic, result.Status);
         Assert.Equal(data, result.License!.Data);
     }
+    [Theory]
+    [InlineData(KeyFormat.Pkcs8)]
+    [InlineData(KeyFormat.EncryptedPkcs8)]
+    public void Loads_an_rsa_signer_under_an_ec_root(KeyFormat format)
+    {
+        // The EC root makes the PKCS#8 import try ECDsa first and fall back to RSA.
+        using var pki = TestPki.Create(new TestPkiOptions(SignerKey: "RSA-2048"));
+        var password = format == KeyFormat.EncryptedPkcs8 ? NewPassword() : null;
+        var certPath = Write("chain.pem", CertificatesPem(pki.Root, pki.Signer));
+        var keyPath = Write("signer.key", KeyPem(pki.Signer, format, password));
+
+        using var signer = CertificateLicenseSigner.FromPemFiles(certPath, keyPath, password);
+        Assert.Equal(pki.Signer.Thumbprint, signer.Certificate.Thumbprint);
+        Assert.Equal(SignatureSuite.RsaPssSha256, signer.Suite);
+        Assert.Empty(signer.CaCertificates);
+        Assert.True(Verify(signer.Suite, pki.Signer, signer.Sign(Data)));
+    }
+
+    [Fact]
+    public void A_signer_listed_twice_is_taken_once()
+    {
+        using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1));
+        var certPath = Write("chain.pem", CertificatesPem(pki.Signer, pki.Signer, pki.Intermediates[0], pki.Root));
+        var keyPath = Write("signer.key", KeyPem(pki.Signer, KeyFormat.Pkcs8));
+
+        using var signer = CertificateLicenseSigner.FromPemFiles(certPath, keyPath);
+        Assert.Equal(pki.Signer.Thumbprint, signer.Certificate.Thumbprint);
+        var ca = Assert.Single(signer.CaCertificates);
+        Assert.Equal(pki.Intermediates[0].Thumbprint, ca.Thumbprint);
+    }
+
+    [Fact]
+    public void Two_different_certificates_for_the_key_are_refused()
+    {
+        using var pki = TestPki.Create();
+        using var key = pki.Signer.GetECDsaPrivateKey()!;
+        using var renewed = new CertificateRequest("CN=Test Signer renewed", key, HashAlgorithmName.SHA256)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        var certPath = Write("chain.pem", CertificatesPem(pki.Signer, renewed));
+        var keyPath = Write("signer.key", KeyPem(pki.Signer, KeyFormat.Pkcs8));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => CertificateLicenseSigner.FromPemFiles(certPath, keyPath));
+        Assert.Equal("multiple-certificates", ex.Message);
+    }
+
+    [Fact]
+    public void A_byte_order_mark_before_a_later_block_is_ignored()
+    {
+        using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1));
+        var first = Write("signer.crt", CertificatesPem(pki.Signer), bom: true);
+        var second = Write("ca.crt", CertificatesPem(pki.Intermediates[0]), bom: true);
+        var certPath = Path.Combine(_folder, "chain.pem");
+        File.WriteAllBytes(certPath, [.. File.ReadAllBytes(first), .. File.ReadAllBytes(second)]);
+        var keyPath = Write("signer.key", KeyPem(pki.Signer, KeyFormat.Pkcs8));
+
+        using var signer = CertificateLicenseSigner.FromPemFiles(certPath, keyPath);
+        var ca = Assert.Single(signer.CaCertificates);
+        Assert.Equal(pki.Intermediates[0].Thumbprint, ca.Thumbprint);
+    }
+
+    [Fact]
+    public void A_password_for_an_unencrypted_key_is_ignored()
+    {
+        using var pki = TestPki.Create();
+        var certPath = Write("signer.crt", CertificatesPem(pki.Signer));
+        var keyPath = Write("signer.key", KeyPem(pki.Signer, KeyFormat.Pkcs8));
+
+        using var signer = CertificateLicenseSigner.FromPemFiles(certPath, keyPath, NewPassword());
+        Assert.True(Verify(signer.Suite, pki.Signer, signer.Sign(Data)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_utf16_file_is_refused(bool keyFile)
+    {
+        using var pki = TestPki.Create();
+        var certText = CertificatesPem(pki.Signer);
+        var keyText = KeyPem(pki.Signer, KeyFormat.Pkcs8);
+        var certPath = Path.Combine(_folder, "signer.crt");
+        var keyPath = Path.Combine(_folder, "signer.key");
+        File.WriteAllText(certPath, certText, keyFile ? new UTF8Encoding(false) : Encoding.Unicode);
+        File.WriteAllText(keyPath, keyText, keyFile ? Encoding.BigEndianUnicode : new UTF8Encoding(false));
+
+        var ex = Assert.Throws<ArgumentException>(() => CertificateLicenseSigner.FromPemFiles(certPath, keyPath));
+        Assert.Equal("unsupported-encoding", Code(ex));
+        Assert.Equal(keyFile ? "privateKeyPath" : "certificatePath", ex.ParamName);
+    }
+
+    [Fact]
+    public void A_proc_type_line_outside_the_key_block_is_ignored()
+    {
+        using var pki = TestPki.Create();
+        var certPath = Write("signer.crt", CertificatesPem(pki.Signer));
+        var keyPath = Write("signer.key", "Notes: Proc-Type: 4,ENCRYPTED is not used here.\n" + KeyPem(pki.Signer, KeyFormat.Pkcs8));
+
+        using var signer = CertificateLicenseSigner.FromPemFiles(certPath, keyPath);
+        Assert.True(Verify(signer.Suite, pki.Signer, signer.Sign(Data)));
+    }
+
+    [Fact]
+    public void An_rsa_certificate_without_null_algorithm_parameters_matches_its_key()
+    {
+        // Equivalent public-key encodings must match: this certificate's AlgorithmIdentifier omits the NULL parameters.
+        using var rsa = RSA.Create(2048);
+        var standard = PublicKey.CreateFromSubjectPublicKeyInfo(rsa.ExportSubjectPublicKeyInfo(), out _);
+        var withoutNull = new PublicKey(standard.Oid, null, standard.EncodedKeyValue);
+        var request = new CertificateRequest(new X500DistinguishedName("CN=Test Signer"), withoutNull, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+        using var certificate = request.Create(
+            request.SubjectName,
+            X509SignatureGenerator.CreateForRSA(rsa, RSASignaturePadding.Pkcs1),
+            DateTimeOffset.UtcNow.AddDays(-1),
+            DateTimeOffset.UtcNow.AddDays(1),
+            [1, 2, 3, 4]);
+        Assert.False(certificate.PublicKey.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(rsa.ExportSubjectPublicKeyInfo()));
+        var certPath = Write("signer.crt", CertificatesPem(certificate));
+        var keyPath = Write("signer.key", rsa.ExportPkcs8PrivateKeyPem());
+
+        using var signer = CertificateLicenseSigner.FromPemFiles(certPath, keyPath);
+        Assert.Equal(certificate.Thumbprint, signer.Certificate.Thumbprint);
+        using var publicKey = RSA.Create();
+        publicKey.ImportSubjectPublicKeyInfo(rsa.ExportSubjectPublicKeyInfo(), out _);
+        Assert.True(publicKey.VerifyData(Data, signer.Sign(Data), HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+    }
 }
