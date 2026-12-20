@@ -165,6 +165,28 @@ not use `-keypbe`/`-certpbe` with old ciphers.
 After this, move `root.key` offline. Delete `signer.key` and `signer.csr` from the machine once the PFX is in its
 place, or keep `signer.key` only where the PFX is kept, with the same care.
 
+### PEM files instead of a PFX
+
+The issuing tool can also load the signer from two PEM files with `FromPemFiles`
+([certificates.md](certificates.md#pem-files-frompemfiles)): the signer's key as encrypted PKCS#8, and a certificate
+chain file. `openssl genpkey -aes256` above already writes encrypted PKCS#8 (`ENCRYPTED PRIVATE KEY`); to give the
+issuing copy its own password, or to convert a key from elsewhere (a traditional `EC PRIVATE KEY` or
+`RSA PRIVATE KEY`, also one with a `Proc-Type: 4,ENCRYPTED` header, which the library refuses), write it again:
+
+```sh
+read -rs SIGNER_P8_PASS; export SIGNER_P8_PASS    # protects signer.p8
+
+# The signer key as encrypted PKCS#8: PBES2 with AES-256-CBC
+openssl pkcs8 -topk8 -v2 aes-256-cbc -in signer.key -passin env:SIGNER_PASS \
+    -passout env:SIGNER_P8_PASS -out signer.p8
+
+# The chain file: the signer, then the intermediates (none in this hierarchy), then the root
+cat signer.crt root.crt > signer-chain.pem
+```
+
+The order in the chain file does not matter, and the root may be left out: the library takes the signer by its key
+and embeds only the certificates between the signer and the root. Keep `signer.p8` with the same care as a PFX.
+
 ## 5. Use it
 
 The samples in `samples/` read these files. From the repository root (the issuing tool reads the PFX password from the
@@ -179,6 +201,9 @@ dotnet run --project samples/LicenseKeyCheck -- \
     --root root.cer --eku 2.25.188026023633945711327794298033842712523 --key key.txt \
     --product 1 --major 2 --release 2026-12-18
 ```
+
+With the PEM files of section 4 instead of the PFX, replace `--pfx signer.pfx --password-env PFX_PASS` with
+`--cert signer-chain.pem --key signer.p8 --password-env SIGNER_P8_PASS`.
 
 The checker exits with 0 for an authentic key and 1 for anything else. A key checked against a different root reports
 `ChainUntrusted`; a key with a changed character reports `Corrupted` or `SignatureInvalid`.
@@ -232,6 +257,8 @@ cat ca.crt root.crt > chain.pem
 openssl pkcs12 -export -inkey signer.key -passin env:SIGNER_PASS -in signer.crt -certfile chain.pem \
     -name "Example Licence Signer" -passout env:PFX_PASS -out signer.pfx
 ```
+
+For PEM files, the chain file holds the intermediate too: `cat signer.crt ca.crt root.crt > signer-chain.pem`.
 
 Keys then embed the signer and the intermediate (not the root). An intermediate CA needs no EKU extension; if it has
 one, it must include the licence EKU or anyExtendedKeyUsage. A path holds at most 4 certificates, so at most two

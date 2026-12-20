@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [1.1.0] - Unreleased
 
+### Added
+
+- `CertificateLicenseSigner.FromPemFiles`: loads the signer from a PEM certificate file (the signer and, optionally,
+  its CA certificates in any order) and a PEM private-key file (PKCS#8, encrypted PKCS#8, or an unencrypted
+  traditional EC or RSA key). The signer is the certificate whose public key matches the key; the CA certificates are
+  taken from the issuer path as for PFX files, without the root. New detail codes: `password-required` and
+  `unsupported-key-format`; a key that matches no certificate is `key-mismatch`.
+- The `LicenseKeyGen` sample accepts `--cert <file> --key <file>` as an alternative to `--pfx`; the password is asked
+  for only when the key is encrypted.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added

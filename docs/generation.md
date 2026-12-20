@@ -14,6 +14,9 @@ const string SignerEku = "2.25.188026023633945711327794298033842712523";
 
 // The PFX password comes from the environment or a prompt, never from source code or the command line.
 using var signer = CertificateLicenseSigner.FromPkcs12File("signer.pfx", Environment.GetEnvironmentVariable("PFX_PASS"));
+// Or from PEM files, a certificate chain and an encrypted PKCS#8 key (since 1.1.0):
+// using var signer = CertificateLicenseSigner.FromPemFiles(
+//     "signer-chain.pem", "signer.p8", Environment.GetEnvironmentVariable("SIGNER_P8_PASS"));
 var selfCheck = new LicenseTrustPolicyBuilder()
     .AddRoot(File.ReadAllBytes("root.cer")) // DER; for PEM text use AddRootPem(File.ReadAllText("root.crt"))
     .RequireSignerEku(SignerEku)
@@ -44,6 +47,25 @@ var data = new LicenseData
 
 string key = generator.Generate(data, LicenseKeyTextFormat.Grouped);
 ```
+
+## The signer
+
+The generator signs through an `ILicenseSigner`. `CertificateLicenseSigner` covers certificates with a private key
+from four sources; [certificates.md](certificates.md) describes each, with its errors:
+
+| Factory | Source |
+|---|---|
+| `FromPkcs12File(path, password, suite)` | A PKCS#12 (PFX) file with the signer, its key and, optionally, the CA certificates |
+| `FromPemFiles(certificatePath, privateKeyPath, password, suite)` | A PEM file with the signer and, optionally, the CA certificates in any order, and a PEM key file: PKCS#8 (`PRIVATE KEY`), encrypted PKCS#8 (`ENCRYPTED PRIVATE KEY`, password required), or an unencrypted traditional `EC PRIVATE KEY` or `RSA PRIVATE KEY` |
+| `FromStore(location, thumbprint, caCertificates, suite)` | The operating system's personal store, including hardware-backed keys |
+| `FromCertificate(certificate, caCertificates, ownsCertificates, suite)` | An `X509Certificate2` with a private key from anywhere |
+
+`FromPemFiles` takes as signer the certificate whose public key matches the key, and embeds the certificates on the
+issuer path from it, never the root. Its own detail codes: `password-required` (an encrypted key and a null password)
+and `unsupported-key-format` (a legacy `Proc-Type: 4,ENCRYPTED` key or another key type) as `ArgumentException`;
+`certificate-not-found`, `no-private-key`, `multiple-private-keys`, `key-mismatch` (no certificate has the key's
+public key) and `multiple-certificates` as `InvalidOperationException`. A wrong password is the platform's
+`CryptographicException`; no message contains the password or key material.
 
 ## The licence data
 

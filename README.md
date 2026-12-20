@@ -13,7 +13,7 @@ library versions released years from now.
 | Package | Who uses it | What it does |
 |---|---|---|
 | `AlliedBits.LicenseKeyLib` | Every licensed product | Decodes and validates keys against a compiled-in trust policy, and evaluates the licence for the running build (term, versions, update eligibility). |
-| `AlliedBits.LicenseKeyLib.Generation` | Only the issuer's tools | Signs keys with a certificate from a PFX file, the operating-system store (including hardware tokens) or your own signer. |
+| `AlliedBits.LicenseKeyLib.Generation` | Only the issuer's tools | Signs keys with a certificate from a PFX file, PEM files, the operating-system store (including hardware tokens) or your own signer. |
 
 A product ships only `AlliedBits.LicenseKeyLib`; it never contains the generator or a private key. Both packages target
 .NET 10 and .NET 11. `AlliedBits.LicenseKeyLib` depends on nothing outside the shared framework; `AlliedBits.LicenseKeyLib.Generation`
@@ -58,6 +58,7 @@ var generator = new LicenseKeyGenerator(signer, new LicenseKeyGeneratorOptions
     // root.cer is DER; AddRoot refuses PEM text, which goes to AddRootPem.
     SelfCheckPolicy = new LicenseTrustPolicyBuilder().AddRoot(File.ReadAllBytes("root.cer")).RequireSignerEku(SignerEku).Build(),
 });
+// Or from PEM files: CertificateLicenseSigner.FromPemFiles("signer-chain.pem", "signer.p8", <key password>).
 string key = generator.Generate(new LicenseData
 {
     ProductId = 1, LicenseTypeId = 2, LicenseId = 100001, IssueDate = generator.Today, Seats = 5,
@@ -77,12 +78,12 @@ and the PFX, and [samples/](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blo
 | [docs/format.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/format.md) | The key format, version 1: normative specification, status and detail codes, worked example |
 | [docs/validation.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/validation.md) | Validating and evaluating keys in a product; logging and localization |
 | [docs/generation.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/generation.md) | Generating keys in an issuing tool |
-| [docs/certificates.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/certificates.md) | Signers from code, stores, PFX files and hardware tokens |
+| [docs/certificates.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/certificates.md) | Signers from code, stores, PFX and PEM files, and hardware tokens |
 | [docs/integration.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/integration.md) | A complete product integration, including an installer helper |
 | [docs/trust-model.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/trust-model.md) | How trust is decided: pinned roots, EKU, chains, distrust and revocation |
 | [docs/crypto.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/crypto.md) | Cryptographic design: suites, signed data, identifiers |
 | [docs/threat-model.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/threat-model.md) | What keys protect against and what they do not |
-| [docs/pki-openssl.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/pki-openssl.md) | Making the root, signer and PFX with OpenSSL |
+| [docs/pki-openssl.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/pki-openssl.md) | Making the root, signer and PFX (or PEM files) with OpenSSL |
 | [docs/rotation.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/rotation.md) | Signer and root rotation, and what to do after a compromise |
 | [docs/identifiers.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/identifiers.md) | Product IDs, licence types and the signer EKU |
 | [docs/building.md](https://github.com/Allied-Bits-Ltd/LicenseKeyLib/blob/main/docs/building.md) | Building, testing, strong naming, packaging, fuzzing |

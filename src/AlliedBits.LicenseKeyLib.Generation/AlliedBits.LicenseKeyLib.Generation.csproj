@@ -6,7 +6,7 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <PackageId>AlliedBits.LicenseKeyLib.Generation</PackageId>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <Description>Generates signed licence keys for AlliedBits.LicenseKeyLib: signs with the private key of an X.509 certificate from a PFX file, an operating-system store (including hardware-backed keys) or a custom signer. For issuing tools only; licensed products do not ship it.</Description>
+    <Description>Generates signed licence keys for AlliedBits.LicenseKeyLib: signs with the private key of an X.509 certificate from a PFX file, PEM files, an operating-system store (including hardware-backed keys) or a custom signer. For issuing tools only; licensed products do not ship it.</Description>
     <PackageTags>licensing;license-key;licence;license;generation;signature;x509;ecdsa</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>

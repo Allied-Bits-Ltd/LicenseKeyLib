@@ -1,13 +1,14 @@
-# Signer certificates: stores, PFX files and hardware
+# Signer certificates: stores, PFX and PEM files, and hardware
 
 `CertificateLicenseSigner` (package `AlliedBits.LicenseKeyLib.Generation`) signs with the private key of an X.509
-certificate. It gets the key once from its provider and never exports it. There are three factories.
+certificate. It gets the key once from its provider and never exports it. There are four factories.
 
 | Factory | Source | Owns the certificates |
 |---|---|---|
 | `FromCertificate(certificate, caCertificates, ownsCertificates, suite)` | An `X509Certificate2` with a private key, from anywhere | only when `ownsCertificates` is true |
 | `FromStore(location, thumbprint, caCertificates, suite)` | The operating system's personal certificate store (`My`) | yes, including the CA certificates passed |
 | `FromPkcs12File(path, password, suite)` | A PKCS#12 (PFX) file | yes |
+| `FromPemFiles(certificatePath, privateKeyPath, password, suite)` | A PEM certificate file and a PEM private-key file (since 1.1.0) | yes |
 
 The signer is `IDisposable`: dispose it when done. It disposes the private-key objects and the certificates it owns.
 It is not required to be thread-safe, because signing providers may not be.
@@ -31,6 +32,7 @@ contains is an `InvalidOperationException`. Messages are short codes and never c
 | `FromCertificate` | `no-private-key`, `no-default-suite`, `key-mismatch`, `rsa-key-size`, `null-ca-certificate`, `root-in-ca-certificates` | | `ArgumentNullException` |
 | `FromStore` | malformed thumbprint (parameter `thumbprint`), `key-mismatch`, `rsa-key-size`, `null-ca-certificate`, `root-in-ca-certificates` | `certificate-not-found`, `multiple-certificates`, `no-private-key`, `no-default-suite` | `CryptographicException` when the store cannot be opened |
 | `FromPkcs12File` | `key-mismatch`, `rsa-key-size`; an empty path | `no-private-key`, `multiple-private-keys`, `no-default-suite` | `CryptographicException` when the file cannot be read, for example with a wrong password |
+| `FromPemFiles` | `password-required` (parameter `password`), `unsupported-key-format` (parameter `privateKeyPath`), `key-mismatch`, `rsa-key-size`; an empty path | `certificate-not-found`, `no-private-key`, `multiple-private-keys`, `key-mismatch`, `multiple-certificates`, `no-default-suite` | `CryptographicException` when a block cannot be decoded, for example with a wrong password; `IOException` and `UnauthorizedAccessException` when a file cannot be read |
 
 Arguments are checked before the signer takes ownership of anything. When `FromCertificate` with
 `ownsCertificates: true` or `FromStore` refuses, it disposes the certificates it would have owned.
@@ -48,8 +50,9 @@ using var withKey = certificate.CopyWithPrivateKey(key);
 using var signer = CertificateLicenseSigner.FromCertificate(withKey);
 ```
 
-The caller keeps ownership unless it passes `ownsCertificates: true`. A PFX file or a store keeps the key better
-protected than a loose key file; this form suits keys that come from elsewhere.
+The caller keeps ownership unless it passes `ownsCertificates: true`. For OpenSSL's PEM files, `FromPemFiles` (below)
+does the same in one call and also finds the CA certificates. A PFX file or a store keeps the key better protected
+than a loose key file; this form suits keys that come from elsewhere.
 
 ## Operating-system stores: `FromStore`
 
@@ -88,6 +91,40 @@ using var signer = CertificateLicenseSigner.FromPkcs12File("signer.pfx", Environ
   produces the same keys ([pki-openssl.md](pki-openssl.md#4-the-issuing-pfx)).
 - The password is a parameter; read it from an environment variable or a prompt without echo, never from source code,
   a command-line argument or a log. Pass `null` for a file without a password.
+
+## PEM files: `FromPemFiles`
+
+```csharp
+// The key password comes from the environment or a prompt; pass null (or leave it out) for an unencrypted key.
+using var signer = CertificateLicenseSigner.FromPemFiles(
+    "signer-chain.pem", "signer.p8", Environment.GetEnvironmentVariable("SIGNER_P8_PASS"));
+```
+
+- **The certificate file** holds one or more `CERTIFICATE` blocks: the signer and, optionally, its CA certificates, in
+  any order. Text around the blocks (such as OpenSSL's `Bag Attributes`), other block types and a UTF-8 byte-order
+  mark are ignored.
+- **The key file** holds exactly one private-key block, in one of these forms:
+
+  | Block | Form | Password |
+  |---|---|---|
+  | `ENCRYPTED PRIVATE KEY` | Encrypted PKCS#8 (recommended; [pki-openssl.md](pki-openssl.md#pem-files-instead-of-a-pfx)) | required |
+  | `PRIVATE KEY` | PKCS#8 | ignored |
+  | `EC PRIVATE KEY` | Traditional (SEC 1) EC key | ignored |
+  | `RSA PRIVATE KEY` | Traditional (PKCS#1) RSA key | ignored |
+
+  A legacy OpenSSL-encrypted traditional key (with a `Proc-Type: 4,ENCRYPTED` header) and other private-key types (for
+  example `OPENSSH PRIVATE KEY`) are refused with `unsupported-key-format`; convert them to encrypted PKCS#8 with
+  `openssl pkcs8 -topk8`. No key block is `no-private-key`, two or more are `multiple-private-keys`. Other block types
+  are ignored, so one file with the certificates and the key may be passed as both paths.
+- An encrypted key without a password is refused with `password-required` before any decryption; a wrong password
+  surfaces as the platform's `CryptographicException`, which never contains the password.
+- **The signer** is the one certificate whose public key (SubjectPublicKeyInfo) matches the private key; none is
+  `key-mismatch`. The key is attached to a copy of that certificate in memory and is never written to a key container
+  (on Windows it is an ephemeral CNG key).
+- **The CA certificates** are found on the issuer path from the signer, exactly as for PFX files above; the root and
+  unrelated certificates are ignored.
+- The library clears the bytes and characters it read from the key file once the key is imported. The password string
+  belongs to the caller.
 
 ## Hardware tokens
 

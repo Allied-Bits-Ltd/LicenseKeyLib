@@ -5,7 +5,7 @@ projects, are not packed, and are part of the solution so that they build with i
 
 | Sample | Library | What it shows |
 |---|---|---|
-| `LicenseKeyGen` | `AlliedBits.LicenseKeyLib.Generation` | An issuing tool: loads a signer from a PFX file or the operating-system store, reads a licence description (`license-example.json`), generates a key, and checks it before writing it. |
+| `LicenseKeyGen` | `AlliedBits.LicenseKeyLib.Generation` | An issuing tool: loads a signer from a PFX file, PEM files or the operating-system store, reads a licence description (`license-example.json`), generates a key, and checks it before writing it. |
 | `LicenseKeyCheck` | `AlliedBits.LicenseKeyLib` | A product-side check: pins root certificates, validates a key, prints the licence fields and, with a product context, the evaluation. |
 
 ## Build
@@ -16,7 +16,8 @@ dotnet build AlliedBits.LicenseKeyLib.slnx
 
 ## Make the certificates
 
-`docs/pki-openssl.md` has the OpenSSL commands for a root, a signer, the root as `root.cer` and the signer's PFX.
+`docs/pki-openssl.md` has the OpenSSL commands for a root, a signer, the root as `root.cer`, and the signer as a PFX
+or as PEM files (an encrypted PKCS#8 key and a certificate chain file).
 Keep those files in a folder outside the repository.
 
 ## Generate a key
@@ -28,11 +29,23 @@ dotnet run --project samples/LicenseKeyGen -- \
     --in samples/license-example.json --out key.txt --self-check-root root.cer
 ```
 
+- `--pfx`, `--cert` with `--key`, and `--store` exclude each other.
 - The PFX password comes from the environment variable named by `--password-env`; without it the tool asks on the
   terminal without echo. A password is never accepted as an argument.
+- `--cert <file> --key <file>` loads the signer from PEM files instead of a PFX: the signer certificate with its CA
+  certificates, and the private key (PKCS#8, encrypted PKCS#8, or an unencrypted traditional EC or RSA key). The
+  password is asked for, or read from `--password-env`, only when the key is encrypted:
+
+  ```sh
+  dotnet run --project samples/LicenseKeyGen -- \
+      --cert signer-chain.pem --key signer.p8 --password-env SIGNER_P8_PASS \
+      --eku 2.25.188026023633945711327794298033842712523 \
+      --in samples/license-example.json --out key.txt --self-check-root root.cer
+  ```
+
 - `--store CurrentUser|LocalMachine --thumbprint <hex>` uses a certificate in the operating-system store instead; its
   key stays in its provider.
-- `--out` may not be the same file as `--in` or `--pfx` (compared without regard to case on Windows and macOS), nor a
+- `--out` may not be the same file as `--in`, `--pfx`, `--cert` or `--key` (compared without regard to case on Windows and macOS), nor a
   `.pfx`, `.p12`, `.key`, `.pem` or `.json` file.
 - `--grouped` writes the key in groups of five characters; `--referenced` names the signer instead of embedding it
   (the checker then needs `--signer`); `--force` overwrites an existing output file.

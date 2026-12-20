@@ -13,15 +13,20 @@ const string Usage = """
     LicenseKeyGen: issues a signed licence key from a JSON description.
 
     Usage:
-      LicenseKeyGen (--pfx <file> [--password-env <VAR>] | --store <CurrentUser|LocalMachine> --thumbprint <hex>)
+      LicenseKeyGen (--pfx <file> [--password-env <VAR>] | --cert <file> --key <file> [--password-env <VAR>]
+                     | --store <CurrentUser|LocalMachine> --thumbprint <hex>)
                     --eku <oid> --in <licence.json> --out <key.txt>
                     [--grouped] [--referenced] [--self-check-root <root.cer>] [--force]
 
+    --cert, --key      PEM files: the signer certificate (with its CA certificates, if any) and its private key
+                       (PKCS#8, encrypted PKCS#8, or an unencrypted EC or RSA key). They may be the same file.
     --self-check-root  a root certificate (DER or PEM) that the new key must validate under before it is written.
     The licence description must give "seats": -1 unlimited worldwide, 0 unlimited within a country, or a count.
 
-    The PFX password is read from the environment variable named by --password-env, or typed without echo.
-    It is never accepted as an argument. --out refuses to overwrite a file unless --force is given. --out may not be --in or --pfx, nor a .pfx, .p12, .key, .pem or .json file.
+    The PFX or key password is read from the environment variable named by --password-env, or typed without echo;
+    for PEM files it is needed only when the key is encrypted. It is never accepted as an argument.
+    --out refuses to overwrite a file unless --force is given. --out may not be --in, --pfx, --cert or --key,
+    nor a .pfx, .p12, .key, .pem or .json file.
     Exit codes: 0 key written, 1 failure, 2 bad arguments.
     """;
 
@@ -33,7 +38,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h") || args.C
 
 var values = new Dictionary<string, string>(StringComparer.Ordinal);
 var flags = new HashSet<string>(StringComparer.Ordinal);
-string[] valueOptions = ["--pfx", "--password-env", "--store", "--thumbprint", "--eku", "--in", "--out", "--self-check-root"];
+string[] valueOptions = ["--pfx", "--cert", "--key", "--password-env", "--store", "--thumbprint", "--eku", "--in", "--out", "--self-check-root"];
 string[] flagOptions = ["--grouped", "--referenced", "--force"];
 for (var i = 0; i < args.Length; i++)
 {
@@ -61,10 +66,16 @@ foreach (var required in new[] { "--eku", "--in", "--out" })
 }
 
 var usePfx = values.ContainsKey("--pfx");
+var usePem = values.ContainsKey("--cert") || values.ContainsKey("--key");
 var useStore = values.ContainsKey("--store");
-if (usePfx == useStore)
+if ((usePfx ? 1 : 0) + (usePem ? 1 : 0) + (useStore ? 1 : 0) != 1)
 {
-    return BadArguments("Give either --pfx or --store.");
+    return BadArguments("Give one of --pfx, --cert with --key, or --store.");
+}
+
+if (usePem && !(values.ContainsKey("--cert") && values.ContainsKey("--key")))
+{
+    return BadArguments("--cert and --key go together.");
 }
 
 if (useStore && (!values.ContainsKey("--thumbprint") || values.ContainsKey("--password-env")))
@@ -72,7 +83,7 @@ if (useStore && (!values.ContainsKey("--thumbprint") || values.ContainsKey("--pa
     return BadArguments("--store needs --thumbprint and takes no --password-env.");
 }
 
-if (usePfx && values.ContainsKey("--thumbprint"))
+if (!useStore && values.ContainsKey("--thumbprint"))
 {
     return BadArguments("--thumbprint belongs to --store.");
 }
@@ -81,11 +92,11 @@ var outPath = values["--out"];
 var fullOut = Path.GetFullPath(outPath);
 var pathComparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 string[] refusedExtensions = [".pfx", ".p12", ".key", ".pem", ".json"];
-if (string.Equals(fullOut, Path.GetFullPath(values["--in"]), pathComparison)
-    || (values.TryGetValue("--pfx", out var pfxPath) && string.Equals(fullOut, Path.GetFullPath(pfxPath), pathComparison))
+string[] inputOptions = ["--in", "--pfx", "--cert", "--key"];
+if (inputOptions.Any(o => values.TryGetValue(o, out var input) && string.Equals(fullOut, Path.GetFullPath(input), pathComparison))
     || refusedExtensions.Contains(Path.GetExtension(fullOut), StringComparer.OrdinalIgnoreCase))
 {
-    Console.Error.WriteLine("--out must not be --in or --pfx, nor a key, certificate or JSON file (.pfx, .p12, .key, .pem, .json).");
+    Console.Error.WriteLine("--out must not be --in, --pfx, --cert or --key, nor a key, certificate or JSON file (.pfx, .p12, .key, .pem, .json).");
     return 1;
 }
 
@@ -132,13 +143,31 @@ try
 {
     if (usePfx)
     {
-        var password = ReadPassword(values);
+        var password = ReadPassword(values, "PFX password: ");
         if (password is null)
         {
             return 1;
         }
 
         signer = CertificateLicenseSigner.FromPkcs12File(values["--pfx"], password);
+    }
+    else if (usePem)
+    {
+        try
+        {
+            signer = CertificateLicenseSigner.FromPemFiles(values["--cert"], values["--key"]);
+        }
+        catch (ArgumentException ex) when (ex.ParamName == "password")
+        {
+            // The key is encrypted: only now is the password needed.
+            var password = ReadPassword(values, "Key password: ");
+            if (password is null)
+            {
+                return 1;
+            }
+
+            signer = CertificateLicenseSigner.FromPemFiles(values["--cert"], values["--key"], password);
+        }
     }
     else
     {
@@ -244,7 +273,7 @@ static int BadArguments(string message)
     return 2;
 }
 
-static string? ReadPassword(Dictionary<string, string> values)
+static string? ReadPassword(Dictionary<string, string> values, string prompt)
 {
     if (values.TryGetValue("--password-env", out var variable))
     {
@@ -264,7 +293,7 @@ static string? ReadPassword(Dictionary<string, string> values)
         return null;
     }
 
-    Console.Error.Write("PFX password: ");
+    Console.Error.Write(prompt);
     var builder = new StringBuilder();
     while (true)
     {
