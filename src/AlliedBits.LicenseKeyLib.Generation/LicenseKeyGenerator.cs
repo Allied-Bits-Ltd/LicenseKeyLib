@@ -132,9 +132,8 @@ public sealed class LicenseKeyGenerator
     /// that cannot be normalized (<c>normalization-unavailable</c>), then <c>signer-missing-eku</c>, then
     /// <c>signer-not-valid-at-issue-date</c>, then the first problem of the data and structure rules (one code, such as
     /// <c>out-of-range:seats</c> or <c>certificate-count</c>). When a text cannot be normalized, the data and structure
-    /// rules are skipped: they report only their first problem, which on the unnormalized text could be one that
-    /// normalization would remove, so a problem such as <c>certificate-count</c> appears only once the texts can be
-    /// normalized.
+    /// rules are skipped, because on the unnormalized text they could report a problem that normalization would
+    /// remove; their problems, such as <c>certificate-count</c>, then appear once the texts can be normalized.
     /// Exceptions from the signer's members propagate, as from <see cref="GenerateBinary"/>.
     /// </para>
     /// <para>
