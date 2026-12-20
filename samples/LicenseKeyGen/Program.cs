@@ -22,7 +22,7 @@ const string Usage = """
                        (PKCS#8, encrypted PKCS#8, or an unencrypted EC or RSA key). They may be the same file.
     --self-check-root  a root certificate (DER or PEM) that the new key must validate under before it is written.
     --check            runs the generator's checks on the description and the signer without signing, prints every
-                       problem's detail code and writes no key (the self-check needs a key, so it does not run).
+                       problem's detail code and writes no key. It takes no --self-check-root, which needs a key.
     The licence description must give "seats": -1 unlimited worldwide, 0 unlimited within a country, or a count.
 
     The PFX or key password is read from the environment variable named by --password-env, or typed without echo;
@@ -73,9 +73,10 @@ if (checkOnly == values.ContainsKey("--out"))
     return BadArguments("Give one of --out or --check.");
 }
 
-if (checkOnly && (flags.Contains("--force") || flags.Contains("--grouped")))
+if (checkOnly && (flags.Contains("--force") || flags.Contains("--grouped") || values.ContainsKey("--self-check-root")))
 {
-    return BadArguments("--check writes no key and takes no --force or --grouped.");
+    // No key is signed, so there is nothing to self-check.
+    return BadArguments("--check writes no key and takes no --force, --grouped or --self-check-root.");
 }
 
 var usePfx = values.ContainsKey("--pfx");

@@ -54,8 +54,8 @@ dotnet run --project samples/LicenseKeyGen -- \
   country, or a count): a file without it is refused rather than read as 0.
 - `--self-check-root` takes the root as DER or PEM.
 - `--check` replaces `--out`: the tool runs the generator's checks (`LicenseKeyGenerator.Validate`) on the licence
-  file and the signer, prints the detail code of every problem found and writes no key. Nothing is signed, so the
-  self-check does not run. Exit code 0 means no problem was found.
+  file and the signer, prints the detail code of every problem found and writes no key. Nothing is signed, so it
+  takes no `--self-check-root` (nor `--force` or `--grouped`). Exit code 0 means no problem was found.
 - The tool prints only the output path, the key size and the licence ID (with `--check`, only the detail codes).
 
 ## Check a key

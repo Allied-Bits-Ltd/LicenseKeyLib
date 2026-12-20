@@ -128,11 +128,14 @@ public sealed class LicenseKeyGenerator
     /// </returns>
     /// <remarks>
     /// <para>
-    /// Every failing step is reported, whereas <see cref="GenerateBinary"/> stops at the first: each text that cannot
-    /// be normalized (<c>normalization-unavailable</c>), then <c>signer-missing-eku</c>, then
+    /// Every failing step that can run is reported, whereas <see cref="GenerateBinary"/> stops at the first: each text
+    /// that cannot be normalized (<c>normalization-unavailable</c>), then <c>signer-missing-eku</c>, then
     /// <c>signer-not-valid-at-issue-date</c>, then the first problem of the data and structure rules (one code, such as
     /// <c>out-of-range:seats</c> or <c>certificate-count</c>). When a text cannot be normalized, the data and structure
-    /// rules are skipped, because on the unnormalized text they could report a problem that normalization would remove.
+    /// rules are skipped: they report only their first problem, which on the unnormalized text could be one that
+    /// normalization would remove, so a problem such as <c>certificate-count</c> appears only once the texts can be
+    /// normalized.
+    /// Exceptions from the signer's members propagate, as from <see cref="GenerateBinary"/>.
     /// </para>
     /// <para>
     /// Nothing is signed: the signer's <see cref="ILicenseSigner.Sign"/> is not called, so the self-check (step 6) and the
@@ -228,6 +231,12 @@ public sealed class LicenseKeyGenerator
         return message;
     }
 
+    // The documented refusals of UnsignedLicenseKey.Create: a plain ArgumentException (detail code) for one of its own
+    // parameters. ArgumentNullException, ArgumentOutOfRangeException and anything else propagate, as from GenerateBinary.
+    private static bool IsCreateRefusal(ArgumentException exception) =>
+        exception.GetType() == typeof(ArgumentException)
+        && exception.ParamName is "data" or "signerCertificate" or "caCertificates";
+
     // Throws the problem when there is no list (GenerateBinary), otherwise records its detail code (Validate).
     private static void Report(Exception? problem, List<string>? errors)
     {
@@ -278,20 +287,16 @@ public sealed class LicenseKeyGenerator
             return null;
         }
 
+        // Read from the signer outside the try: whatever its getters throw propagates and is never taken for a code.
+        var suite = _signer.Suite;
+        var caCertificates = _options.SignerMode == SignerMode.Embedded ? _signer.CaCertificates : null;
         UnsignedLicenseKey unsigned;
         try
         {
-            unsigned = UnsignedLicenseKey.Create(
-                normalized,
-                _signer.Suite,
-                _options.SignerMode,
-                certificate,
-                _options.SignerMode == SignerMode.Embedded ? _signer.CaCertificates : null);
+            unsigned = UnsignedLicenseKey.Create(normalized, suite, _options.SignerMode, certificate, caCertificates);
         }
-        catch (ArgumentException ex) when (errors is not null && ex.GetType() == typeof(ArgumentException))
+        catch (ArgumentException ex) when (errors is not null && IsCreateRefusal(ex))
         {
-            // Only the documented refusals (detail codes); ArgumentNullException and ArgumentOutOfRangeException from a
-            // faulty custom signer propagate, as they do from GenerateBinary.
             errors.Add(DetailCode(ex));
             return null;
         }

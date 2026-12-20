@@ -30,8 +30,8 @@ public sealed class CertificateLicenseSignerPemTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, true);
 
-    // ArgumentException appends " (Parameter ...)" to the detail code.
-    private static string Code(Exception ex) => ex.Message.Split(" (Parameter", 2)[0];
+    // ArgumentException appends " (Parameter ...)" to the detail code; DetailCodes removes it for any culture.
+    private static string Code(Exception ex) => DetailCodes.Of(ex);
 
     private static string NewPassword() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(18));
 

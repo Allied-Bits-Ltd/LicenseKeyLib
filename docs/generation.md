@@ -156,13 +156,15 @@ if (!check.IsValid)
   name, in check order: each text that cannot be normalized (`normalization-unavailable`), `signer-missing-eku`,
   `signer-not-valid-at-issue-date`, then the first problem of the data and structure rules (step 4 reports one code,
   as `GenerateBinary` does). `GenerateBinary` stops at the first of them.
-- When a text cannot be normalized, step 4 is skipped: on the unnormalized text it could report a problem that
-  normalization would remove.
+- Every step that can run is reported. When a text cannot be normalized, step 4 is skipped: it reports only its first
+  problem, which on the unnormalized text could be one that normalization would remove. Its other problems (such as
+  `certificate-count` or `key-mismatch`) then appear only once the texts can be normalized.
 - Nothing is signed: the signer's `Sign` is not called, so the self-check (step 6) and the signature length do not
   run. A valid result therefore does not promise that `GenerateBinary` succeeds; the signing provider or the
   self-check can still refuse.
-- `Validate` throws `ArgumentNullException` for null data and lets provider exceptions pass through; it does not throw
-  for problems with the data or the signer certificate.
+- `Validate` throws `ArgumentNullException` for null data, and lets exceptions from the signer's members and the
+  provider pass through, as `GenerateBinary` does; it does not throw for problems with the data or the signer
+  certificate.
 
 ## Text layout
 

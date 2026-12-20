@@ -31,8 +31,8 @@ public class LicenseKeyGeneratorValidateTests
 
     public static TheoryData<string> RefusalNames() => [.. Refusals.Keys];
 
-    // ArgumentException appends " (Parameter ...)" to the detail code.
-    private static string Code(Exception ex) => ex.Message.Split(" (Parameter", 2)[0];
+    // ArgumentException appends " (Parameter ...)" to the detail code; DetailCodes removes it for any culture.
+    private static string Code(Exception ex) => DetailCodes.Of(ex);
 
     private static LicenseData Basic(string name = "ACME Ltd.") => new()
     {
@@ -160,6 +160,38 @@ public class LicenseKeyGeneratorValidateTests
 
         using var nullData = Scenario.Create(Basic());
         Assert.Equal("data", Assert.Throws<ArgumentNullException>(() => nullData.Generator.GenerateBinary(null!)).ParamName);
+    }
+
+    [Theory]
+    [InlineData("certificate")]
+    [InlineData("suite")]
+    [InlineData("ca-certificates")]
+    public void Validate_lets_a_failing_signer_getter_propagate_like_GenerateBinary(string getter)
+    {
+        using var pki = TestPki.Create(new TestPkiOptions(Intermediates: 1));
+        using var inner = CertificateLicenseSigner.FromCertificate(pki.Signer, pki.Intermediates);
+        var signer = new ThrowingSigner(inner, getter);
+        var generator = new LicenseKeyGenerator(signer, new LicenseKeyGeneratorOptions { SignerEku = TestPki.Eku }, canNormalize: true);
+
+        var fromGenerate = Assert.Throws<ArgumentException>(() => generator.GenerateBinary(Basic()));
+        var fromValidate = Assert.Throws<ArgumentException>(() => generator.Validate(Basic()));
+
+        Assert.Equal(ThrowingSigner.Message, fromGenerate.Message);
+        Assert.Equal(ThrowingSigner.Message, fromValidate.Message);
+    }
+
+    private sealed class ThrowingSigner(CertificateLicenseSigner inner, string getter) : ILicenseSigner
+    {
+        // A provider message that must never be reported as a detail code (it could carry a path).
+        public const string Message = "C:\\secret\\path.pfx failed";
+
+        public X509Certificate2 Certificate => getter == "certificate" ? throw new ArgumentException(Message) : inner.Certificate;
+
+        public IReadOnlyList<X509Certificate2> CaCertificates => getter == "ca-certificates" ? throw new ArgumentException(Message) : inner.CaCertificates;
+
+        public SignatureSuite Suite => getter == "suite" ? throw new ArgumentException(Message) : inner.Suite;
+
+        public byte[] Sign(ReadOnlySpan<byte> data) => inner.Sign(data);
     }
 
     private sealed class Scenario : IDisposable
