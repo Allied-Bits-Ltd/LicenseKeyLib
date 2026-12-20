@@ -1,0 +1,177 @@
+#nullable enable
+AlliedBits.LicenseKeyLib.LicenseKeyText
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.LicenseKeyTextFormat() -> void
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.LineWidth.get -> int
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.LineWidth.init -> void
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.UseGroups.get -> bool
+AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.UseGroups.init -> void
+const AlliedBits.LicenseKeyLib.LicenseKeyText.MaxTextLength = 32768 -> int
+static AlliedBits.LicenseKeyLib.LicenseKeyText.Encode(System.ReadOnlySpan<byte> data, AlliedBits.LicenseKeyLib.LicenseKeyTextFormat? format = null) -> string!
+static AlliedBits.LicenseKeyLib.LicenseKeyText.TryDecode(System.ReadOnlySpan<char> text, out byte[]? data, out string? error) -> bool
+static AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.Grouped.get -> AlliedBits.LicenseKeyLib.LicenseKeyTextFormat!
+static AlliedBits.LicenseKeyLib.LicenseKeyTextFormat.SingleLine.get -> AlliedBits.LicenseKeyLib.LicenseKeyTextFormat!
+AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Authentic = 0 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Corrupted = 1 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Malformed = 2 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.UnsupportedFormatVersion = 3 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.UnsupportedAlgorithm = 4 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerNotFound = 5 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignatureInvalid = 6 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.UnsupportedCriticalField = 7 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.ChainUntrusted = 8 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerNotAuthorized = 9 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.SignerDistrusted = 10 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseValidationStatus.Revoked = 11 -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+AlliedBits.LicenseKeyLib.LicenseData
+AlliedBits.LicenseKeyLib.LicenseData.<Clone>$() -> AlliedBits.LicenseKeyLib.LicenseData!
+AlliedBits.LicenseKeyLib.LicenseData.CooldownDays.get -> int?
+AlliedBits.LicenseKeyLib.LicenseData.CooldownDays.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.CustomData.get -> System.ReadOnlyMemory<byte>?
+AlliedBits.LicenseKeyLib.LicenseData.CustomData.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.EligibleReleaseDateLimit.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseData.EligibleReleaseDateLimit.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Equals(AlliedBits.LicenseKeyLib.LicenseData? other) -> bool
+AlliedBits.LicenseKeyLib.LicenseData.ExpirationDate.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseData.ExpirationDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Extensions.get -> System.Collections.Generic.IReadOnlyList<AlliedBits.LicenseKeyLib.LicenseExtension!>!
+AlliedBits.LicenseKeyLib.LicenseData.Extensions.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Features.get -> ulong
+AlliedBits.LicenseKeyLib.LicenseData.Features.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.IsEvaluation.get -> bool
+AlliedBits.LicenseKeyLib.LicenseData.IsEvaluation.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.IssueDate.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseData.IssueDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseData() -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseId.get -> ulong
+AlliedBits.LicenseKeyLib.LicenseData.LicenseId.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseTypeId.get -> int
+AlliedBits.LicenseKeyLib.LicenseData.LicenseTypeId.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.LicenseeName.get -> string!
+AlliedBits.LicenseKeyLib.LicenseData.LicenseeName.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.MajorVersionLimit.get -> int?
+AlliedBits.LicenseKeyLib.LicenseData.MajorVersionLimit.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.MinimumMajorVersion.get -> int?
+AlliedBits.LicenseKeyLib.LicenseData.MinimumMajorVersion.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.OrderInformation.get -> string?
+AlliedBits.LicenseKeyLib.LicenseData.OrderInformation.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.ProductId.get -> int
+AlliedBits.LicenseKeyLib.LicenseData.ProductId.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.Seats.get -> int
+AlliedBits.LicenseKeyLib.LicenseData.Seats.init -> void
+AlliedBits.LicenseKeyLib.LicenseData.UpdateEligibilityEndDate.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseData.UpdateEligibilityEndDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseExtension
+AlliedBits.LicenseKeyLib.LicenseExtension.<Clone>$() -> AlliedBits.LicenseKeyLib.LicenseExtension!
+AlliedBits.LicenseKeyLib.LicenseExtension.Bytes.get -> System.ReadOnlyMemory<byte>
+AlliedBits.LicenseKeyLib.LicenseExtension.Equals(AlliedBits.LicenseKeyLib.LicenseExtension? other) -> bool
+AlliedBits.LicenseKeyLib.LicenseExtension.FieldNumber.get -> int
+AlliedBits.LicenseKeyLib.LicenseExtension.IsBytes.get -> bool
+AlliedBits.LicenseKeyLib.LicenseExtension.LicenseExtension(int fieldNumber, System.ReadOnlySpan<byte> value) -> void
+AlliedBits.LicenseKeyLib.LicenseExtension.LicenseExtension(int fieldNumber, ulong value) -> void
+AlliedBits.LicenseKeyLib.LicenseExtension.Value.get -> ulong
+override AlliedBits.LicenseKeyLib.LicenseData.Equals(object? obj) -> bool
+override AlliedBits.LicenseKeyLib.LicenseData.GetHashCode() -> int
+override AlliedBits.LicenseKeyLib.LicenseData.ToString() -> string!
+override AlliedBits.LicenseKeyLib.LicenseExtension.Equals(object? obj) -> bool
+override AlliedBits.LicenseKeyLib.LicenseExtension.GetHashCode() -> int
+override AlliedBits.LicenseKeyLib.LicenseExtension.ToString() -> string!
+static AlliedBits.LicenseKeyLib.LicenseData.operator !=(AlliedBits.LicenseKeyLib.LicenseData? left, AlliedBits.LicenseKeyLib.LicenseData? right) -> bool
+static AlliedBits.LicenseKeyLib.LicenseData.operator ==(AlliedBits.LicenseKeyLib.LicenseData? left, AlliedBits.LicenseKeyLib.LicenseData? right) -> bool
+static AlliedBits.LicenseKeyLib.LicenseExtension.operator !=(AlliedBits.LicenseKeyLib.LicenseExtension? left, AlliedBits.LicenseKeyLib.LicenseExtension? right) -> bool
+static AlliedBits.LicenseKeyLib.LicenseExtension.operator ==(AlliedBits.LicenseKeyLib.LicenseExtension? left, AlliedBits.LicenseKeyLib.LicenseExtension? right) -> bool
+AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.EcdsaP256Sha256 = 1 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.EcdsaP384Sha384 = 2 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.EcdsaP521Sha512 = 3 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.RsaPssSha256 = 4 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.RsaPssSha384 = 5 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignatureSuite.RsaPkcs1Sha256 = 6 -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.SignerMode.Embedded = 0 -> AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.SignerMode.Referenced = 1 -> AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.SignatureSuites
+static AlliedBits.LicenseKeyLib.SignatureSuites.DefaultFor(System.Security.Cryptography.X509Certificates.X509Certificate2! certificate) -> AlliedBits.LicenseKeyLib.SignatureSuite?
+static AlliedBits.LicenseKeyLib.SignatureSuites.IsCompatible(AlliedBits.LicenseKeyLib.SignatureSuite suite, System.Security.Cryptography.X509Certificates.X509Certificate2! certificate, out string? reason) -> bool
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey.Complete(System.ReadOnlySpan<byte> signature) -> byte[]!
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey.DataToSign.get -> System.ReadOnlyMemory<byte>
+AlliedBits.LicenseKeyLib.UnsignedLicenseKey.SignatureLength.get -> int
+static AlliedBits.LicenseKeyLib.UnsignedLicenseKey.Create(AlliedBits.LicenseKeyLib.LicenseData! data, AlliedBits.LicenseKeyLib.SignatureSuite suite, AlliedBits.LicenseKeyLib.SignerMode mode, System.Security.Cryptography.X509Certificates.X509Certificate2! signerCertificate, System.Collections.Generic.IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2!>? caCertificates = null) -> AlliedBits.LicenseKeyLib.UnsignedLicenseKey!
+AlliedBits.LicenseKeyLib.DistrustedCertificate
+AlliedBits.LicenseKeyLib.DistrustedCertificate.AllowedLicenseIds.get -> System.Collections.Generic.IReadOnlySet<ulong>!
+AlliedBits.LicenseKeyLib.DistrustedCertificate.CutoffDate.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.DistrustedCertificate.Refuses(System.DateOnly issueDate, ulong licenseId) -> bool
+AlliedBits.LicenseKeyLib.DistrustedCertificate.SpkiSha256.get -> System.ReadOnlyMemory<byte>
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.AllowedSuites.get -> System.Collections.Generic.IReadOnlySet<AlliedBits.LicenseKeyLib.SignatureSuite>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.Distrusted.get -> System.Collections.Generic.IReadOnlyList<AlliedBits.LicenseKeyLib.DistrustedCertificate!>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.RevokedLicenseIds.get -> System.Collections.Generic.IReadOnlySet<ulong>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.Roots.get -> System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>>!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicy.SignerEku.get -> string!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddReferencedSigner(System.Security.Cryptography.X509Certificates.X509Certificate2! signer, params System.Security.Cryptography.X509Certificates.X509Certificate2![]! caCertificates) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddRoot(System.ReadOnlySpan<byte> der) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddRoot(System.Security.Cryptography.X509Certificates.X509Certificate2! root) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AddRootPem(string! pem) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.AllowSuites(params AlliedBits.LicenseKeyLib.SignatureSuite[]! suites) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.Build() -> AlliedBits.LicenseKeyLib.LicenseTrustPolicy!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.Distrust(System.ReadOnlySpan<byte> spkiSha256, System.DateOnly? cutoffDate = null, System.Collections.Generic.IEnumerable<ulong>? allowedLicenseIds = null) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.LicenseTrustPolicyBuilder() -> void
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.RequireSignerEku(string! oid) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder.Revoke(params ulong[]! licenseIds) -> AlliedBits.LicenseKeyLib.LicenseTrustPolicyBuilder!
+static AlliedBits.LicenseKeyLib.LicenseTrustPolicy.ComputeSpkiSha256(System.Security.Cryptography.X509Certificates.X509Certificate2! certificate) -> byte[]!
+AlliedBits.LicenseKeyLib.AuthenticLicense
+AlliedBits.LicenseKeyLib.AuthenticLicense.Data.get -> AlliedBits.LicenseKeyLib.LicenseData!
+AlliedBits.LicenseKeyLib.AuthenticLicense.RootThumbprint.get -> string!
+AlliedBits.LicenseKeyLib.AuthenticLicense.SignerMode.get -> AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.AuthenticLicense.SignerSubject.get -> string!
+AlliedBits.LicenseKeyLib.AuthenticLicense.SignerThumbprint.get -> string!
+AlliedBits.LicenseKeyLib.AuthenticLicense.Suite.get -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.LicenseKeyValidator
+AlliedBits.LicenseKeyLib.LicenseKeyValidator.LicenseKeyValidator(AlliedBits.LicenseKeyLib.LicenseTrustPolicy! policy) -> void
+AlliedBits.LicenseKeyLib.LicenseKeyValidator.Validate(System.ReadOnlySpan<char> text) -> AlliedBits.LicenseKeyLib.LicenseValidationResult!
+AlliedBits.LicenseKeyLib.LicenseKeyValidator.ValidateBinary(System.ReadOnlySpan<byte> key) -> AlliedBits.LicenseKeyLib.LicenseValidationResult!
+AlliedBits.LicenseKeyLib.LicenseValidationResult
+AlliedBits.LicenseKeyLib.LicenseValidationResult.Detail.get -> string!
+AlliedBits.LicenseKeyLib.LicenseValidationResult.IsAuthentic.get -> bool
+AlliedBits.LicenseKeyLib.LicenseValidationResult.License.get -> AlliedBits.LicenseKeyLib.AuthenticLicense?
+AlliedBits.LicenseKeyLib.LicenseValidationResult.LicenseId.get -> ulong?
+AlliedBits.LicenseKeyLib.LicenseValidationResult.SignerThumbprint.get -> string?
+AlliedBits.LicenseKeyLib.LicenseValidationResult.Status.get -> AlliedBits.LicenseKeyLib.LicenseValidationStatus
+override AlliedBits.LicenseKeyLib.LicenseValidationResult.ToString() -> string!
+AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.Active = 1 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.Expired = 3 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.GracePeriod = 2 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseTermStatus.Perpetual = 0 -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.BelowMinimumMajorVersion = 1 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.MajorVersionLimitReached = 2 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.None = 0 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.VersionCoverageFailures.ReleasedAfterDateLimit = 4 -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.LicenseEvaluationContext() -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.MajorVersion.get -> int
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.MajorVersion.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ProductId.get -> int
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ProductId.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ReleaseDate.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.ReleaseDate.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.TimeProvider.get -> System.TimeProvider!
+AlliedBits.LicenseKeyLib.LicenseEvaluationContext.TimeProvider.init -> void
+AlliedBits.LicenseKeyLib.LicenseEvaluation
+AlliedBits.LicenseKeyLib.LicenseEvaluation.CanRun.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.ClockBehind.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.DaysLeft.get -> int?
+AlliedBits.LicenseKeyLib.LicenseEvaluation.EffectiveToday.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseEvaluation.GracePeriodLastDay.get -> System.DateOnly?
+AlliedBits.LicenseKeyLib.LicenseEvaluation.IsUpdateEligible.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.IsVersionCovered.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.LocalToday.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.LicenseEvaluation.ProductMatches.get -> bool
+AlliedBits.LicenseKeyLib.LicenseEvaluation.Term.get -> AlliedBits.LicenseKeyLib.LicenseTermStatus
+AlliedBits.LicenseKeyLib.LicenseEvaluation.VersionFailures.get -> AlliedBits.LicenseKeyLib.VersionCoverageFailures
+static AlliedBits.LicenseKeyLib.LicenseEvaluator.Evaluate(AlliedBits.LicenseKeyLib.AuthenticLicense! license, AlliedBits.LicenseKeyLib.LicenseEvaluationContext! context) -> AlliedBits.LicenseKeyLib.LicenseEvaluation!
+AlliedBits.LicenseKeyLib.LicenseEvaluator

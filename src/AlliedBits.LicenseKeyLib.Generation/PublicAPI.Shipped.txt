@@ -1,0 +1,31 @@
+#nullable enable
+AlliedBits.LicenseKeyLib.Generation.ILicenseSigner
+AlliedBits.LicenseKeyLib.Generation.ILicenseSigner.Certificate.get -> System.Security.Cryptography.X509Certificates.X509Certificate2!
+AlliedBits.LicenseKeyLib.Generation.ILicenseSigner.CaCertificates.get -> System.Collections.Generic.IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2!>!
+AlliedBits.LicenseKeyLib.Generation.ILicenseSigner.Suite.get -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.Generation.ILicenseSigner.Sign(System.ReadOnlySpan<byte> data) -> byte[]!
+AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner
+AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.Certificate.get -> System.Security.Cryptography.X509Certificates.X509Certificate2!
+AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.CaCertificates.get -> System.Collections.Generic.IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2!>!
+AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.Suite.get -> AlliedBits.LicenseKeyLib.SignatureSuite
+AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.Sign(System.ReadOnlySpan<byte> data) -> byte[]!
+AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.Dispose() -> void
+static AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.FromCertificate(System.Security.Cryptography.X509Certificates.X509Certificate2! certificate, System.Collections.Generic.IEnumerable<System.Security.Cryptography.X509Certificates.X509Certificate2!>? caCertificates = null, bool ownsCertificates = false, AlliedBits.LicenseKeyLib.SignatureSuite? suite = null) -> AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner!
+static AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.FromStore(System.Security.Cryptography.X509Certificates.StoreLocation location, string! thumbprint, System.Collections.Generic.IEnumerable<System.Security.Cryptography.X509Certificates.X509Certificate2!>? caCertificates = null, AlliedBits.LicenseKeyLib.SignatureSuite? suite = null) -> AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner!
+static AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner.FromPkcs12File(string! path, string? password, AlliedBits.LicenseKeyLib.SignatureSuite? suite = null) -> AlliedBits.LicenseKeyLib.Generation.CertificateLicenseSigner!
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGenerator
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGenerator.LicenseKeyGenerator(AlliedBits.LicenseKeyLib.Generation.ILicenseSigner! signer, AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions! options) -> void
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGenerator.Today.get -> System.DateOnly
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGenerator.Normalize(AlliedBits.LicenseKeyLib.LicenseData! data) -> AlliedBits.LicenseKeyLib.LicenseData!
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGenerator.Generate(AlliedBits.LicenseKeyLib.LicenseData! data, AlliedBits.LicenseKeyLib.LicenseKeyTextFormat? format = null) -> string!
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGenerator.GenerateBinary(AlliedBits.LicenseKeyLib.LicenseData! data) -> byte[]!
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.LicenseKeyGeneratorOptions() -> void
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SignerEku.get -> string!
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SignerEku.init -> void
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SignerMode.get -> AlliedBits.LicenseKeyLib.SignerMode
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SignerMode.init -> void
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.TimeProvider.get -> System.TimeProvider!
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.TimeProvider.init -> void
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SelfCheckPolicy.get -> AlliedBits.LicenseKeyLib.LicenseTrustPolicy?
+AlliedBits.LicenseKeyLib.Generation.LicenseKeyGeneratorOptions.SelfCheckPolicy.init -> void
